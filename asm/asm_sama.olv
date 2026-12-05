@@ -1,11 +1,16 @@
 model	"Samarium series assembler"
 {
 	macro	prog_name="Samarium series assembler";
-	macro	prog_vers="1.08";
+	macro	prog_vers="1.10";
 // ================================
 // Samarium series assembler
 //		(c) 2026	1YEN Toru
 //
+//
+//		2026/12/05	ver.1.10
+//			corresponding to Neodymium
+//			add: instruction: exchl, ldl, stl
+//			add: pseudo: datl, mode, def
 //
 //		2026/11/21	ver.1.08
 //			upd: alias
@@ -106,6 +111,14 @@ model	"Samarium series assembler"
 		"37 "
 		"36 "
 		"22 ";
+	macro	mnem_list_nd=
+		"exchl "
+		"ldl   "
+		"stl   ";
+	macro	opcd_list_nd=
+		"26 "
+		"3a "
+		"5a ";
 	marray	psei_list:0=
 		"MIN_UINT",	"0x00",
 		"ZERO",		"0x00",
@@ -122,6 +135,9 @@ model	"Samarium series assembler"
 		"PRG_CNT",	"0x1b",
 		"INT_VEC",	"0x1c",
 		"CPU_STS",	"0x1d",
+		".",		"-1",			// Nd only
+		"WORD_LO",	"0x15",
+		"WORD_SG",	"0x16",
 		".",		"0";
 	marray	copr_list:0=
 		"mulu","0x01",		// unsigned multiply: C=Prd=A*B
@@ -137,6 +153,7 @@ model	"Samarium series assembler"
 		"fdiv","0x14",		// float divide: C=A/B
 		"fneg","0x15",		// float negate: C=-A
 		"fhalf","0x16",		// cast uint16 to half: C=half(A)
+		"fsngl","0x16",		// cast uint32 to float: C=float(A)
 		"fuint","0x17",		// cast float to uint: C=uint(abs(A))
 		"ffrac","0x18",		// float obtain fraction: C=uint(abs(A)*(2**N))
 		"fmvsg","0x19",		// float move sign: C=A*sgn(A)*sgn(B)
@@ -151,6 +168,9 @@ model	"Samarium series assembler"
 	// variables
 	var		out_form=OUT_FORM_VLG;
 	var		out_cnt;
+	var		mode_sm=true;
+	var		max_fetch=-1;
+	var		n_def;
 	macro	incl_dir="INCL";
 	macro	dir,file,ext;
 	pathsplit	$(pathname), dir,file,ext;
@@ -217,19 +237,297 @@ model	"Samarium series assembler"
 		// close file
 		fclose	fin2;
 	}
+	procedure	try_push32	num
+	{
+		macro	shex;
+		nmacro	cmnt;
+
+		try_push32=1;
+		while (try_push32<=5)
+		{
+			// psei
+			if (0<=num & num<=15)
+			{
+				num2str		shex=num,"%d";
+				mlet	try_push32="psei	"$(shex)$(cmnt)$,$(try_push32);
+				break;
+			}
+			elif (num=0xffff_ffff)
+			{
+				mlet	try_push32="psei	MAX_UINT"$(cmnt)$,$(try_push32);
+				break;
+			}
+			elif (num=0x8000_0000)
+			{
+				mlet	try_push32="psei	MIN_INT"$(cmnt)$,$(try_push32);
+				break;
+			}
+			elif (num=0x00ff)
+			{
+				mlet	try_push32="psei	BYTE_LO"$(cmnt)$,$(try_push32);
+				break;
+			}
+			elif (num=0x0080)
+			{
+				mlet	try_push32="psei	BYTE_SG"$(cmnt)$,$(try_push32);
+				break;
+			}
+			elif (num=0xffff)
+			{
+				mlet	try_push32="psei	WORD_LO"$(cmnt)$,$(try_push32);
+				break;
+			}
+			elif (num=0x8000)
+			{
+				mlet	try_push32="psei	WORD_SG"$(cmnt)$,$(try_push32);
+				break;
+			}
+
+			// sldi
+			num2str		shex=@(num&0x7f),"%02x";
+			mlet	try_push32="sldi	0x"$(shex)$,$(try_push32);
+			if (@(num&0xf000_0000)=0xf000_0000)
+			{
+				num=@(num>>7);
+			}
+			else
+			{
+				num=@((num>>7)&0x01ff_ffff);
+			}
+			try_push32=try_push32 + 1;
+		}
+	}
+	procedure	extr_push32		$$imm32,$$cmnt
+	{
+		var		idx;
+		var		num;
+		var		min_push;
+		macro	min_push;
+
+		nmacro	cmnt="";
+
+		// flol[]
+		pindex	cmp=$(imm32),"^flol\[(.*)\]$";
+		if (cmp>0)
+		{
+			psub	"^[a-z]+\[(.*)\]$","\1",imm32;
+			dbl2sngl	$(imm32);
+			fprint	fout,"//		##flol["$(imm32)"]="$(dbl2sngl)$,;
+			mlet	imm32=$(dbl2sngl);
+		}
+
+		// encoded immediate
+		idx=0;
+		while (true)
+		{
+			strcmp	cmp=$(psei_list#(idx)),".";
+			if (cmp=0)
+			{
+				if (!mode_sm & $(psei_list#(idx + 1))<0)
+				{
+					// continue
+					idx=idx + 2;
+					continue;
+				}
+				idx=-1;
+				break;
+			}
+
+			strcmp	cmp=$(imm32),$(psei_list#(idx));
+			if (cmp=0)
+			{
+				fprint	fout,"psei	"$(imm32)$(cmnt)$,;
+				break;
+			}
+
+			// continue
+			idx=idx + 2;
+		}
+		if (idx>=0)
+		{
+			extr_push32=1;
+			return;
+		}
+
+		// constant number
+		pindex	idx=$(imm32),"^[+\-]?[0-9_]+$";		// decimal
+		if (idx<=0)
+		{
+			pindex	idx=$(imm32),"^[+\-]?0x[0-9a-fA-F_]+$";		// hexa decimal
+		}
+		if (idx<=0)
+		{
+			pindex	idx=$(imm32),"^[+\-]?0b[01_]+$";	// binary
+		}
+		if (idx<=0)
+		{
+			pindex	idx=$(imm32),"^[+\-]?0a.$";		// ascii
+		}
+		// not contain formulas
+		pindex	cmp=$(imm32),"[+\-*/%!~&|^<>]";
+		if (cmp<=0 & idx<=0)
+		{
+			// not defined labels
+			ifnvar	$(imm32)
+			{
+				fprint	fout,"pusha	"$(imm32)$,;
+				extr_push32=max_fetch;
+				return;
+			}
+		}
+
+		// extract push
+		num=@($(imm32));
+		if (cmp>0 | idx<=0)
+		{
+			num2str		shex=num,"%04x";
+			mprint	cmnt,$(cmnt)" (0x"$(shex)")";
+		}
+
+		// psei
+		if (0<=num & num<=15)
+		{
+			fprint	fout,"psei	#"$(cmnt)$,,num;
+			extr_push32=1;
+			return;
+		}
+		elif (num=0xffff_ffff)
+		{
+			fprint	fout,"psei	MAX_UINT"$(cmnt)$,;
+			extr_push32=1;
+			return;
+		}
+		elif (num=0x7fff_ffff)
+		{
+			fprint	fout,"psei	MAX_INT"$(cmnt)$,;
+			extr_push32=1;
+			return;
+		}
+		elif (num=0x8000_0000)
+		{
+			fprint	fout,"psei	MIN_INT"$(cmnt)$,;
+			extr_push32=1;
+			return;
+		}
+		elif (num=0x00ff)
+		{
+			fprint	fout,"psei	BYTE_LO"$(cmnt)$,;
+			extr_push32=1;
+			return;
+		}
+		elif (num=0x0080)
+		{
+			fprint	fout,"psei	BYTE_SG"$(cmnt)$,;
+			extr_push32=1;
+			return;
+		}
+		elif (num=0xffff)
+		{
+			fprint	fout,"psei	WORD_LO"$(cmnt)$,;
+			extr_push32=1;
+			return;
+		}
+		elif (num=0x8000)
+		{
+			fprint	fout,"psei	WORD_SG"$(cmnt)$,;
+			extr_push32=1;
+			return;
+		}
+
+		// psei and sldi
+		try_push32	num;
+		var		min_push=try_push32;
+		macro	min_push=$(try_push32);
+
+// @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+// not so effective
+// combination of 1 operand instructions
+if (false)
+{
+	// exchl
+	try_push32	@((num<<16)&0xffff_0000 + (num>>16)&0x0000_ffff);
+	try_push32=try_push32 + 1;
+	strcat	try_push32,"exchl"$,;
+	if (min_push>try_push32)
+	{
+		min_push=try_push32;
+		mlet	min_push=$(try_push32);
+	}
+
+	// cend
+	try_push32	@((num<<8)&0xff00_ff00 + (num>>8)&0x00ff_00ff);
+	try_push32=try_push32 + 1;
+	strcat	try_push32,"cend"$,;
+	if (min_push>try_push32)
+	{
+		min_push=try_push32;
+		mlet	min_push=$(try_push32);
+	}
+
+	// cendl
+	var		tmp=@((num<<8)&0xff00_ff00 + (num>>8)&0x00ff_00ff);
+	try_push32	@((tmp<<16)&0xffff_0000 + (tmp>>16)&0x0000_ffff);
+	try_push32=try_push32 + 2;
+	strcat	try_push32,"exchl"$,"cend"$,;
+	if (min_push>try_push32)
+	{
+		min_push=try_push32;
+		mlet	min_push=$(try_push32);
+	}
+
+	// not
+	try_push32	@(~num);
+	try_push32=try_push32 + 1;
+	strcat	try_push32,$(NOT)$,;
+	if (min_push>try_push32)
+	{
+		min_push=try_push32;
+		mlet	min_push=$(try_push32);
+	}
+
+	// neg
+	try_push32	@(-num);
+	try_push32=try_push32 + 1.5;
+	strcat	try_push32,"neg"$,;
+	if (min_push>try_push32)
+	{
+		min_push=try_push32;
+		mlet	min_push=$(try_push32);
+	}
+}
+// @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+		// output psei and sldi lines
+		fprint	fout,$(min_push);
+		extr_push32=min_push;
+	}
 	procedure	extr_push	$$imm16,$$cmnt
 	{
+		// Neodymium mode
+		if (!mode_sm)
+		{
+			extr_push32		$(imm16),$(cmnt);
+			extr_push=extr_push32;
+
+			return;
+		}
+
+		// Samarium mode
 		var		idx;
 		var		num;
 		nmacro	cmnt="";
 
-		// half[]
-		pindex	cmp=$(imm16),"^half\[(.*)\]$";
+		// flow[]
+		pindex	cmp=$(imm16),"^flow\[(.*)\]$";
+		if (cmp<=0)
+		{
+			pindex	cmp=$(imm16),"^half\[(.*)\]$";
+		}
 		if (cmp>0)
 		{
 			psub	"^[a-z]+\[(.*)\]$","\1",imm16;
 			dbl2half	$(imm16);
-			fprint	fout,"//		##half["$(imm16)"]="$(dbl2half)$,;
+			fprint	fout,"//		##flow["$(imm16)"]="$(dbl2half)$,;
 			mlet	imm16=$(dbl2half);
 		}
 
@@ -240,6 +538,13 @@ model	"Samarium series assembler"
 			strcmp	cmp=$(psei_list#(idx)),".";
 			if (cmp=0)
 			{
+				if (!mode_sm & $(psei_list#(idx + 1))<0)
+				{
+					// continue
+					idx=idx + 2;
+					continue;
+				}
+
 				idx=-1;
 				break;
 			}
@@ -282,7 +587,7 @@ model	"Samarium series assembler"
 			ifnvar	$(imm16)
 			{
 				fprint	fout,"pusha	"$(imm16)$,;
-				extr_push=3;
+				extr_push=max_fetch;
 				return;
 			}
 		}
@@ -516,6 +821,56 @@ model	"Samarium series assembler"
 		num2str		dbl2half=dbl2half,"%04x";
 		psub	"^","0x",dbl2half;
 	}
+	procedure	dbl2sngl	dbl
+	{
+		// convert floating point number dbl to float type binary data
+		var		sx,ex,fx;
+
+		// sign
+		sx=0;
+		if (dbl<0)
+		{
+			sx=1;
+		}
+		elif (dbl=0)
+		{
+			dbl2sngl=0;
+			mlet	dbl2sngl="0x00000000";
+			return;
+		}
+		// exponent and fraction
+		ex=0;
+		fx=abs (dbl);
+		while (fx<1)
+		{
+			fx=fx*2;
+			ex=ex - 1;
+		}
+		while (fx>=2)
+		{
+			fx=fx/2;
+			ex=ex + 1;
+		}
+		if (ex<-126)
+		{
+			// zero
+			ex=-127;
+			fx=0;
+		}
+		elif (ex>127)
+		{
+			// INF
+			ex=128;
+			fx=0;
+		}
+		// convert fx to 24 bits binary
+		fx=floor (fx*0x0080_0000);
+		fx=@(fx&0x007f_ffff);
+		// float type
+		dbl2sngl=sx*0x8000_0000 + (ex + 127)*0x0080_0000 + fx;
+		num2str		dbl2sngl=dbl2sngl,"%08x";
+		psub	"^","0x",dbl2sngl;
+	}
 	procedure	extr_para	$$prmt
 	{
 		// empty parameter, nothing to do
@@ -541,8 +896,16 @@ model	"Samarium series assembler"
 					errmsg	"ERR: empty indirect constant"$,$(prmt)$,;
 					leave	stop_error;
 				}
-				extr_push	$(prmt#(idx)),"	// ldw	"$(prmt#(idx));
-				fprint	fout,"ldw"$,;
+				if (mode_sm)
+				{
+					extr_push	$(prmt#(idx)),"	// ldw	"$(prmt#(idx));
+					fprint	fout,"ldw"$,;
+				}
+				else
+				{
+					extr_push	$(prmt#(idx)),"	// ldl	"$(prmt#(idx));
+					fprint	fout,"ldl"$,;
+				}
 			}
 			else
 			{
@@ -772,11 +1135,134 @@ macro	log,tbuf;
 			continue;
 		}
 
+		// mode pseudo instruction
+		strcmp	cmp=$(lbuf1),"mode";
+		if (cmp=0)
+		{
+			fputl	fout,"//	#"$(lbuf);
+			if (max_fetch>0)
+			{
+				// ERROR:
+				errmsg	"ERR: mode declared twice.";
+				leave	stop_error;
+			}
+
+			field	num=lbuf2,",";
+			// CPU mode
+			strcmp	cmp=$(lbuf21),"neodymium",ics_match;
+			if (cmp=0)
+			{
+				mode_sm=false;
+				max_fetch=3;
+			}
+			else
+			{
+				strcmp	cmp=$(lbuf21),"samarium",ics_match;
+				if (cmp=0)
+				{
+					mode_sm=true;
+					max_fetch=3;
+				}
+				else
+				{
+					// ERROR:
+					gsub	"#","##",lbuf;
+					errmsg	"ERR: mode bad CPU name"$,$(lbuf);
+					leave	stop_error;
+				}
+			}
+			// fetch area bottom address
+			if (num>=2)
+			{
+				var		max_fch;
+
+				max_fch=@(($(lbuf22))&0x7fff_ffff);
+				max_fetch=1;
+				while ((mode_sm & max_fch>3) | (!mode_sm & max_fch>15))
+				{
+					max_fch=@(max_fch>>7);
+					max_fetch=max_fetch + 1;
+				}
+			}
+
+			// continue
+			fgetl	fin,lbuf;
+			continue;
+		}
+
+		// def pseudo instruction
+		strcmp	cmp=$(lbuf1),"def";
+		if (cmp=0)
+		{
+			nmacro	lbuf2;
+
+			field	num=lbuf2,",";
+			strcmp	cmp=$(lbuf21),"";
+			if (num!=2 | cmp=0)
+			{
+				// ERROR:
+				gsub	"#","##",lbuf;
+				errmsg	"ERR: def syntax"$,$(lbuf)$,;
+				leave	stop_error;
+			}
+
+			// string
+			pindex	cmp=$(lbuf22),"^"$""(.*)"$""$";
+			if (cmp<=0)
+			{
+				// ERROR:
+				gsub	"#","##",lbuf;
+				errmsg	"ERR: def string syntax"$,$(lbuf)$,;
+				leave	stop_error;
+			}
+			psub	"^"$""(.*)"$""$","\1",lbuf22;
+
+			// search for the string macro $(lbuf21) in the list
+			idx=0;
+			while (idx<n_def)
+			{
+				strcmp	cmp=$(def_lst#(idx)),$(lbuf21);
+				if (cmp=0)
+				{
+					break;
+				}
+
+				// continue
+				idx=idx + 1;
+			}
+			// define or overwrite
+			static : nmacro	def_lst#(idx);
+			static : nmacro	def_str#(idx);
+			mlet	def_lst#(idx)=$(lbuf21);
+			mlet	def_str#(idx)=$(lbuf22);
+			if (idx>=n_def)
+			{
+				n_def=n_def + 1;
+			}
+			// output
+			fputl	fout,"//	#def	"$(def_lst#(idx))","
+					$"$(def_str#(idx))$";
+
+			// continue
+			fgetl	fin,lbuf;
+			continue;
+		}
+
 		// output
 		fputl	fout,$(lbuf);
 
 		// continue
 		fgetl	fin,lbuf;
+	}
+	// mode
+	if (!mode_sm)
+	{
+		strcat	mnem_list,$(mnem_list_nd);
+		strcat	opcd_list,$(opcd_list_nd);
+	}
+	if (max_fetch<0)
+	{
+		max_fetch=3;
 	}
 
 	// close file
@@ -807,6 +1293,17 @@ macro	log,tbuf;
 		ftell	fin,fpos;
 		progress	"Constant label...",100*(facm + fpos)/fsiz;
 
+		// string macro replacement
+		idx=0;
+		while (idx<n_def)
+		{
+			pgsub	"\$\("$(def_lst#(idx))"\)",$(def_str#(idx)),lbuf;
+
+			// continue
+			idx=idx + 1;
+		}
+		field	fNF=lbuf;
+
 		nmacro	lbuf2;
 		if (fNF=1)
 		{
@@ -834,13 +1331,25 @@ macro	log,tbuf;
 				leave	stop_error;
 			}
 
-			// half[]
-			pindex	cmp=$(lbuf22),"^half\[(.*)\]$";
+			// flow[]
+			pindex	cmp=$(lbuf22),"^flow\[(.*)\]$";
+			if (cmp<=0)
+			{
+				pindex	cmp=$(lbuf22),"^half\[(.*)\]$";
+			}
 			if (cmp>0)
 			{
 				psub	"^[a-z]+\[(.*)\]$","\1",lbuf22;
 				dbl2half	$(lbuf22);
 				mlet	lbuf22=$(dbl2half);
+			}
+			// flol[]
+			pindex	cmp=$(lbuf22),"^flol\[(.*)\]$";
+			if (cmp>0)
+			{
+				psub	"^[a-z]+\[(.*)\]$","\1",lbuf22;
+				dbl2sngl	$(lbuf22);
+				mlet	lbuf22=$(dbl2sngl);
 			}
 
 			// define constant label
@@ -1021,13 +1530,17 @@ macro	log,tbuf;
 					leave	stop_error;
 				}
 
-				// half[]
-				pindex	cmp=$(lbuf2#(idx)),"^half\[(.*)\]$";
+				// flow[]
+				pindex	cmp=$(lbuf2#(idx)),"^flow\[(.*)\]$";
+				if (cmp<=0)
+				{
+					pindex	cmp=$(lbuf2#(idx)),"^half\[(.*)\]$";
+				}
 				if (cmp>0)
 				{
 					psub	"^[a-z]+\[(.*)\]$","\1",lbuf2#(idx);
 					dbl2half	$(lbuf2#(idx));
-					fprint	fout,"//		##half["$(lbuf2#(idx))"]="
+					fprint	fout,"//		##flow["$(lbuf2#(idx))"]="
 							$(dbl2half)$,;
 					mlet	lbuf2#(idx)=$(dbl2half);
 				}
@@ -1219,6 +1732,47 @@ macro	log,tbuf;
 			continue;
 		}
 
+		// datl
+		strcmp	cmp=$(lbuf1),"datl";
+		if (cmp=0)
+		{
+			fputl	fout,"//	"$(lbuf);
+
+			field	num=lbuf2,",";
+			idx=1;
+			while (idx<=num)
+			{
+				strcmp	cmp=$(lbuf2#(idx)),"";
+				if (cmp=0)
+				{
+					// ERROR:
+					gsub	"#","##",lbuf;
+					errmsg	"ERR: empty 'datl' data"$,$(lbuf)$,;
+					leave	stop_error;
+				}
+
+				// flol[]
+				pindex	cmp=$(lbuf2#(idx)),"^flol\[(.*)\]$";
+				if (cmp>0)
+				{
+					psub	"^[a-z]+\[(.*)\]$","\1",lbuf2#(idx);
+					dbl2sngl	$(lbuf2#(idx));
+					fprint	fout,"//		##flol["$(lbuf2#(idx))"]="
+							$(dbl2sngl)$,;
+					mlet	lbuf2#(idx)=$(dbl2sngl);
+				}
+
+				fprint	fout,"datl	"$(lbuf2#(idx))$,;
+
+				// continue
+				idx=idx + 1;
+			}
+
+			// continue
+			fgetl	fin,lbuf;
+			continue;
+		}
+
 		// stack parameter
 		mlet	lbuf1=$(lbuf1)"        ";
 		substr	lbuf1=$(lbuf1),1,MSIZ;
@@ -1340,7 +1894,7 @@ macro	log,tbuf;
 			else
 			{
 				fputl	fout,$(lbuf);
-				adr=adr + 3;
+				adr=adr + max_fetch;
 			}
 
 			// continue
@@ -1417,11 +1971,22 @@ macro	log,tbuf;
 			continue;
 		}
 
+		// datl pseudo instruction
+		strcmp	cmp=$(lbuf1),"datl";
+		if (cmp=0)
+		{
+			adr=adr + 4;
+
+			// continue
+			fgetl	fin,lbuf;
+			continue;
+		}
+
 		// pusha pseudo instruction
 		strcmp	cmp=$(lbuf1),"pusha";
 		if (cmp=0)
 		{
-			adr=adr + 3;
+			adr=adr + max_fetch;
 
 			// continue
 			fgetl	fin,lbuf;
@@ -1432,7 +1997,16 @@ macro	log,tbuf;
 		strcmp	cmp=$(lbuf1),"pushf";
 		if (cmp=0)
 		{
-			adr=adr + 3;
+			if (mode_sm)
+			{
+				// Samarium
+				adr=adr + 3;
+			}
+			else
+			{
+				// Neodymium
+				adr=adr + 5;
+			}
 
 			// continue
 			fgetl	fin,lbuf;
@@ -1573,6 +2147,30 @@ macro	log,tbuf;
 			continue;
 		}
 
+		// datl
+		strcmp	cmp=$(lbuf1),"datl";
+		if (cmp=0)
+		{
+			// data
+			opc=@($(lbuf2));
+			num2str		shex=opc,"%08x";
+			mlet	shex=" (0x"$(shex)")";
+
+			// output
+			case_line	adr,@((opc>>24)&0xff),$(lbuf)$(shex);
+			adr=adr + 1;
+			case_line	adr,@((opc>>16)&0xff);
+			adr=adr + 1;
+			case_line	adr,@((opc>>8)&0xff);
+			adr=adr + 1;
+			case_line	adr,@(opc&0xff);
+			adr=adr + 1;
+
+			// continue
+			fgetl	fin,lbuf;
+			continue;
+		}
+
 		// pushf / pusha
 		strcmp	cmp=$(lbuf1),"pushf";
 		if (cmp)
@@ -1598,11 +2196,29 @@ macro	log,tbuf;
 
 			// operand
 			num=@($(lbuf2));
-			num=@(num&0xffff);
+			if (mode_sm)
+			{
+				num=@(num&0xffff);
+			}
 			num0=num;
 
 			// count of instructions
-			max_cnt=3;
+			strcmp	cmp=$(lbuf1),"pusha";
+			if (cmp=0)
+			{
+				max_cnt=max_fetch;
+			}
+			else
+			{
+				if (mode_sm)
+				{
+					max_cnt=3;
+				}
+				else
+				{
+					max_cnt=5;
+				}
+			}
 
 			// opecode, psei and sldi
 			index	idx=$(mnem_list),"psei ";
@@ -1622,10 +2238,21 @@ macro	log,tbuf;
 				// continue
 				cnt=cnt + 1;
 			}
-			num2str		shex=num0,"%04x";
-			if (num#(1)>3)
+			if (mode_sm)
 			{
-				num#(1)=-1;
+				num2str		shex=num0,"%04x";
+				if (num#(1)>3)
+				{
+					num#(1)=-1;
+				}
+			}
+			else
+			{
+				num2str		shex=num0,"%08x";
+				if (num#(1)>15)
+				{
+					num#(1)=-1;
+				}
 			}
 			psub	"^pusha	","push	",lbuf;
 			if (num!=0 | num#(1)<0 | cnt<max_cnt)
@@ -1692,6 +2319,13 @@ macro	log,tbuf;
 							strcmp	cmp=$(psei_list#(idx)),".";
 							if (cmp=0)
 							{
+								if (!mode_sm & $(psei_list#(idx + 1))<0)
+								{
+									// continue
+									idx=idx + 2;
+									continue;
+								}
+
 								idx=-1;
 								break;
 							}

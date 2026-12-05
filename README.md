@@ -86,7 +86,7 @@
 2. Neodymium
 	- 32 bit data path
 	- Stack machine
-	- About 870\[LUT6\] / 150\[FF\] by Xilinx Vivado and Artix-7 family XC7A35T FPGA
+	- About 800\[LUT6\] / 160\[FF\] by Xilinx Vivado and Artix-7 family XC7A35T FPGA
 	- Neodymium share the same instruction code as Samarium.
 		- They are downward compatible instruction sets.
 

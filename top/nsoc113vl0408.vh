@@ -5,8 +5,8 @@
 //
 //
 //	2023/03/11
-//		NHOC113LB5408
-//		NH-LB=Nihonium, long word bus edition
+//		NSOC113LB5408
+//		NS-LB=Nihonium-SS, long word bus edition
 //
 
 
