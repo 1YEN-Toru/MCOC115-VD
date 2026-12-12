@@ -3,6 +3,9 @@
 //		(c) 2026	1YEN Toru
 //
 //
+//		2026/12/12	ver.1.04
+//			add: mode pseudo instruction to limit program area
+//
 //		2026/10/17	ver.1.02
 //			upd: change variables area: iramtop to ramtop
 //				because CPU can not access to I-RAM in poly-core boot mode
@@ -19,10 +22,11 @@
 //		r7: general address pointer
 // ================================
 asm		"mcoc_boot_sm.v"
+mode	Samarium,0x01ff
 incl	"mcoc115.incl"
 # ================================
 # constants
-equ		prog_vers,0x0102				// program version (bcd)
+equ		prog_vers,0x0104				// program version (bcd)
 equ		baud,9600						// baud rate
 equ		uart_baud,fcpu/baud-1			// uartbaud setting
 equ		max_lbuf,20						// size of lbuf (<256 & even)

@@ -1,12 +1,16 @@
 model	"Blockly.XML to Samarium.ASM translator"
 {
 	macro	prog_name="Blockly.XML to Samarium.ASM translator";
-	macro	prog_vers="1.10";
+	macro	prog_vers="1.12";
 // ================================
 //
 //	Samarium series Blockly.XML to Samarium.ASM translator
 //		(c) 2026	1YEN Toru
 //
+//
+//		2026/12/12	ver.1.12
+//			corresponding to Neodymium
+//			fix: mcoc_math_funci: rand: update _rtlb_rnd_seed
 //
 //		2026/11/21	ver.1.10
 //			add: translator_options: @optimz@
@@ -37,6 +41,9 @@ model	"Blockly.XML to Samarium.ASM translator"
 
 
 	// constants
+	var		opt_core_df=0;				// opt: default
+	var		opt_core_sm=1;				// opt: Sm
+	var		opt_core_nd=2;				// opt: Nd
 	macro	str_and="AND";				// str: "and"
 	tolower		str_and;
 	macro	str_or="OR";				// str: "or"
@@ -74,6 +81,8 @@ model	"Blockly.XML to Samarium.ASM translator"
 	var		tsk_def_irq2=false;			// tsk: task IRQ2 defined
 	var		tsk_def_irqp=false;			// tsk: task IRQP defined
 	var		opt_blky2sama=true;			// opt: blky2sama
+	var		opt_cpu_mod=opt_core_df;	// opt: CPU mode Sm (0,1) / Nd (2)
+	var		opt_sim_mod=false;			// opt: simulation mode
 	var		opt_fpu_need=false;			// opt: need FPU / or not
 	macro	vlst_vars;					// list of variables
 	macro	dir,mynam,ext;
@@ -580,13 +589,13 @@ if (false)
 				mlet	vnam=$(alst_lnam_#(idx));
 				sub		"_aryv_","",vnam;
 				mlet	asiz=$(alst_asiz_#(idx));
-				sub		")*_rtlb_var_sizw","",asiz;
+				sub		")*_rtlb_var_siz$(z)","",asiz;
 				sub		"(","",asiz;
 
 				// assembler
 				fprint	fout,"// array "$(vnam)"="$(alst_lnam_#(idx))"["
 						$(asiz)"]"$,;
-				fprint	fout,"stw	_aryv_"$(vnam)","$(vnam)$,;
+				fprint	fout,"st$(z)	_aryv_"$(vnam)","$(vnam)$,;
 			}
 
 			// continue
@@ -639,6 +648,32 @@ if (false)
 		idx=1;
 		while (idx<=num)
 		{
+			strcmp	cmp=$(copt#(idx)),"Sm",ics_match;
+			if (cmp=0)
+			{
+				if (opt_cpu_mod=opt_core_nd)
+				{
+					// ERROR:
+					errmsg	"translator_options: redefined CPU mode ("
+							$(copt#(idx))")";
+					leave	stop_error;
+				}
+				opt_cpu_mod=opt_core_sm;
+			}
+			strcmp	cmp=$(copt#(idx)),"Nd",ics_match;
+			if (cmp=0)
+			{
+				if (opt_cpu_mod=opt_core_sm)
+				{
+					// ERROR:
+					errmsg	"translator_options: redefined CPU mode ("
+							$(copt#(idx))")";
+					leave	stop_error;
+				}
+				opt_cpu_mod=opt_core_nd;
+				static : nvar	opt__core32;
+				opt__core32=true;
+			}
 			strcmp	cmp=$(copt#(idx)),"Mc",ics_match;
 			if (cmp)
 			{
@@ -650,6 +685,11 @@ if (false)
 				errmsg	"translator_options: illegal CPU mode ("
 						$(copt#(idx))")";
 				leave	stop_error;
+			}
+			strcmp	cmp=$(copt#(idx)),"sim";
+			if (cmp=0)
+			{
+				opt_sim_mod=true;
 			}
 			strcmp	cmp=$(copt#(idx)),"float";
 			if (cmp=0)
@@ -928,7 +968,7 @@ if (false)
 
 		// assembler
 		fprint	fout,"// "$(vnam)"="$(nval)$,;
-		fprint	fout,"stw	"$(vnam)$,;
+		fprint	fout,"st$(z)	"$(vnam)$,;
 	}
 	procedure	do_blk_variables_get
 	{
@@ -958,7 +998,7 @@ if (false)
 		register_vars	$(vnam);
 
 		// assembler
-		fprint	fout,"ldw	"$(vnam)$,;
+		fprint	fout,"ld$(z)	"$(vnam)$,;
 	}
 	procedure	do_blk_mcvm_cpu_asm
 	{
@@ -1040,17 +1080,25 @@ if (false)
 		}
 		tolower		opcd;
 		strcmp	cmp=$(opcd),"cendl";
-		if (cmp=0)
+		if (opt_cpu_mod!=opt_core_nd & cmp=0)
 		{
 			// ERROR:
-			errmsg	"mcvm_cpu_cend: illegal operation ("$(opcd)")";
+			errmsg	"mcvm_cpu_cend: need @Nd@ translator option for cendl";
 			leave	stop_error;
 		}
 		mlet	do_blk_mcvm_cpu_cend=$(opcd)" ("$(nval)")";
 
 		// assembler
 		fprint	fout,"// convert endian: "$(opcd)" ("$(nval)")"$,;
-		fprint	fout,"cend"$,;
+		if (cmp)
+		{
+			fprint	fout,"cend"$,;
+		}
+		else
+		{
+			fprint	fout,"exchw"$,;
+			fprint	fout,"exchl"$,;
+		}
 	}
 	procedure	do_blk_mcvm_cpu_exsg
 	{
@@ -1092,10 +1140,10 @@ if (false)
 		}
 		tolower		opcd;
 		strcmp	cmp=$(opcd),"exsgl";
-		if (cmp=0)
+		if (opt_cpu_mod!=opt_core_nd & cmp=0)
 		{
 			// ERROR:
-			errmsg	"mcvm_cpu_exsg: illegal operation ("$(opcd)")";
+			errmsg	"mcvm_cpu_exsg: need @Nd@ translator option for exsgl";
 			leave	stop_error;
 		}
 		mlet	do_blk_mcvm_cpu_exsg=$(opcd)" ("$(nval)")";
@@ -1103,10 +1151,26 @@ if (false)
 		// assembler
 		fprint	fout,"// sign extend: "$(opcd)" ("$(nval)")"$,;
 		fprint	fout,"dupl"$,;					// X,X
-		fprint	fout,"and	BYTE_SG"$,;			// X,X&BSG
+		if (cmp)
+		{
+			fprint	fout,"and	BYTE_SG"$,;		// X,X&BSG
+		}
+		else
+		{
+			fprint	fout,"and	WORD_SG"$,;		// X,X&WSG
+		}
 		asm_label;
 		fprint	fout,"njmp	"$(asm_label)$,;	// X
-		fprint	fout,"or	0xff00"$,;			// X|0xff00
+		if (cmp)
+		{
+			fprint	fout,$(str_not)"	BYTE_LO"$,;		// X,0xffff_ff00
+			fprint	fout,$(str_or)$,;			// X|0xffff_ff00
+		}
+		else
+		{
+			fprint	fout,$(str_not)"	WORD_LO"$,;		// X,0xffff_0000
+			fprint	fout,$(str_or)$,;			// X|0xffff_0000
+		}
 		fprint	fout,$(asm_label)":"$,;			// exsg(X)
 	}
 	procedure	do_blk_mcvm_cpu_irqen
@@ -1219,7 +1283,7 @@ if (false)
 		if (!rgctl)
 		{
 			fprint	fout,"// "$(do_blk_mcvm_cpu_reg)$,;
-			fprint	fout,"ldw	_"$(rnam)$,;
+			fprint	fout,"ld$(z)	_"$(rnam)$,;
 		}
 		else
 		{
@@ -1290,7 +1354,7 @@ if (false)
 		if (!rgctl)
 		{
 			fprint	fout,"// _"$(rnam)"="$(nval)$,;
-			fprint	fout,"stw	_"$(rnam)$,;
+			fprint	fout,"st$(z)	_"$(rnam)$,;
 		}
 	}
 	procedure	do_blk_mcvm_sim_stat
@@ -1328,10 +1392,10 @@ if (false)
 		tolower		simst;
 
 		// assembler
-		fprint	fout,"// ********************************"$,;
-		fprint	fout,"// simulation finish status"$,;
-		fprint	fout,"stw	"$(simst)",simfnsh"$,;
-		fprint	fout,"// ********************************"$,;
+		fprint	fout,"$(s)// ********************************"$,;
+		fprint	fout,"$(s)// simulation finish status"$,;
+		fprint	fout,"$(s)stw	"$(simst)",simfnsh"$,;
+		fprint	fout,"$(s)// ********************************"$,;
 	}
 	procedure	do_blk_mcvm_inject
 	{
@@ -1532,7 +1596,7 @@ if (false)
 		}
 
 		// allocation list
-		register_alst	"_aryv_"$(vnam),"("$(asiz)")*_rtlb_var_sizw";
+		register_alst	"_aryv_"$(vnam),"("$(asiz)")*_rtlb_var_siz$(z)";
 	}
 	procedure	do_blk_mcvm_mem_array_ref
 	{
@@ -1580,8 +1644,9 @@ if (false)
 		// assembler
 		fprint	fout,"// "$(vnam)"["$(nidx)"]"$,;
 		fprint	fout,"lsl"$,;
+		fprint	fout,"$(z$(z))lsl"$,;
 		fprint	fout,"add	["$(vnam)"]"$,;
-		fprint	fout,"ldw"$,;
+		fprint	fout,"ld$(z)"$,;
 	}
 	procedure	do_blk_mcvm_mem_array_set
 	{
@@ -1630,6 +1695,7 @@ if (false)
 
 						// assembler
 						fprint	fout,"lsl"$,;
+						fprint	fout,"$(z$(z))lsl"$,;
 					}
 					strcmp	cmp=$(dnam),"VAL";
 					if (cmp=0)
@@ -1644,7 +1710,7 @@ if (false)
 		fprint	fout,"// "$(vnam)"["$(nidx)"]="$(nval)$,;
 		fprint	fout,"swap"$,;
 		fprint	fout,"add	["$(vnam)"]"$,;
-		fprint	fout,"stw"$,;
+		fprint	fout,"st$(z)"$,;
 	}
 	procedure	do_blk_mcvm_mem_read
 	{
@@ -1707,10 +1773,11 @@ if (false)
 
 		// check
 		strcmp	cmp=$(siz),"l";
-		if (cmp=0)
+		if (cmp=0 & opt_cpu_mod!=opt_core_nd)
 		{
 			// ERROR:
-			errmsg	"mcvm_mem_read: long word access not supported";
+			errmsg	"mcvm_mem_read: need @Nd@ translator option"
+					" for long word access";
 			leave	stop_error;
 		}
 
@@ -1788,10 +1855,11 @@ if (false)
 
 		// check
 		strcmp	cmp=$(siz),"l";
-		if (cmp=0)
+		if (cmp=0 & opt_cpu_mod!=opt_core_nd)
 		{
 			// ERROR:
-			errmsg	"mcvm_mem_write: long word access not supported";
+			errmsg	"mcvm_mem_write: need @Nd@ translator option"
+					" for long word access";
 			leave	stop_error;
 		}
 
@@ -1885,8 +1953,10 @@ if (false)
 		{
 			// assembler
 			fprint	fout,"// rand"$,;
-			fprint	fout,"mulu*	[_rtlb_rnd_seed],_rtlb_rand_aw"$,;
-			fprint	fout,"add	_rtlb_rand_cw"$,;	// X,RND
+			fprint	fout,"mulu*	[_rtlb_rnd_seed],_rtlb_rand_a$(z)"$,;
+			fprint	fout,"add	_rtlb_rand_c$(z)"$,;	// X,RND
+			fprint	fout,"dupl"$,;						// X,RND,RND
+			fprint	fout,"st$(z)	_rtlb_rnd_seed"$,;	// X,RND
 			fprint	fout,"// rand % "$(nval)$,;
 			fprint	fout,"swap"$,;					// RND,X
 			fprint	fout,"dupl"$,;					// RND,X,X
@@ -1896,7 +1966,7 @@ if (false)
 			fprint	fout,"// discard Quo"$,;
 			fprint	fout,"pop"$,;
 			fprint	fout,"// load Rem"$,;
-			fprint	fout,"ldw	_r1"$,;				// RND%X
+			fprint	fout,"ld$(z)	_r1"$,;			// RND%X
 			fprint	fout,"// dummy"$,;
 			fprint	fout,"push	0"$,;				// RND%X,0
 			fprint	fout,$(asm_label)":"$,;
@@ -1907,7 +1977,7 @@ if (false)
 		{
 			// assembler
 			fprint	fout,"dupl"$,;
-			fprint	fout,"stw	_rtlb_rnd_seed"$,;
+			fprint	fout,"st$(z)	_rtlb_rnd_seed"$,;
 		}
 	}
 	procedure	do_blk_mcoc_math_ascii
@@ -2059,7 +2129,7 @@ if (false)
 		fprint	fout,"// "$(do_blk_mcoc_math_post)$,;
 		fprint	fout,"dupl	["$(vnam)"]"$,;
 		fprint	fout,$(mne)"	#"$,,val;
-		fprint	fout,"stw	"$(vnam)$,;
+		fprint	fout,"st$(z)	"$(vnam)$,;
 	}
 	procedure	do_blk_mcoc_math_unary
 	{
@@ -2423,7 +2493,9 @@ if (false)
 				fprint	fout,"// discard rval(="$(rval)")"$,;
 				fprint	fout,"pop"$,;
 			}
-			if ($(rval)<0 | 15<$(rval))
+			if ($(rval)<0 |
+				(opt_cpu_mod!=opt_core_nd & 15<$(rval)) |
+				(opt_cpu_mod=opt_core_nd & 31<$(rval)))
 			{
 				// ERROR:
 				errmsg	"mcoc_math_bit_binary: "
@@ -2455,15 +2527,96 @@ if (false)
 			// bit wise shift operator
 			var		sft=$(rval);
 
-			// more than or equal to 7 (left only)
+			// more than or equal to 7 (left shift only)
 			strcmp	cmp=$(opr),"<<";
 			while (cmp=0 & sft>=7)
 			{
 				fprint	fout,"sldi	0"$,;
 				sft=sft - 7;
 			}
+			// more than 23
+			if (sft>23)
+			{
+				strcmp	cmp=$(opr),"<<";
+				if (cmp=0)
+				{
+					fprint	fout,"and	BYTE_LO"$,;
+					fprint	fout,"exchw"$,;
+					fprint	fout,"exchl"$,;
+
+					sft=sft - 24;
+				}
+				strcmp	cmp=$(opr),">>";
+				if (true & cmp=0)	// true: More advantage than using 24 asr.
+				{
+					fprint	fout,"exchw"$,;
+					fprint	fout,"exchl"$,;
+					fprint	fout,"dupl"$,;
+					fprint	fout,"and	BYTE_SG"$,;
+					asm_label;
+					fprint	fout,"cjmp	"$(asm_label)"_else"$,;
+					fprint	fout,"// positive"$,;
+					fprint	fout,"and	BYTE_LO"$,;
+					fprint	fout,"jmp	"$(asm_label)"_endif"$,;
+					fprint	fout,$(asm_label)"_else:"$,;
+					fprint	fout,"// negative"$,;
+					fprint	fout,$(str_not)"	BYTE_LO"$,;
+					fprint	fout,$(str_or)$,;
+					fprint	fout,$(asm_label)"_endif:"$,;
+
+					sft=sft - 24;
+				}
+				strcmp	cmp=$(opr),">>>";
+				if (cmp=0)
+				{
+					fprint	fout,"exchw"$,;
+					fprint	fout,"exchl"$,;
+					fprint	fout,"and	BYTE_LO"$,;
+
+					sft=sft - 24;
+				}
+			}
+			// more than 15
+			if (sft>15)
+			{
+				strcmp	cmp=$(opr),"<<";
+				if (cmp=0)
+				{
+					fprint	fout,"and	WORD_LO"$,;
+					fprint	fout,"exchl"$,;
+
+					sft=sft - 16;
+				}
+				strcmp	cmp=$(opr),">>";
+				if (true & cmp=0)	// true: Nearly same as using 16 asr.
+				{
+					fprint	fout,"exchl"$,;
+					fprint	fout,"dupl"$,;
+					fprint	fout,"and	WORD_SG"$,;
+					asm_label;
+					fprint	fout,"cjmp	"$(asm_label)"_else"$,;
+					fprint	fout,"// positive"$,;
+					fprint	fout,"and	WORD_LO"$,;
+					fprint	fout,"jmp	"$(asm_label)"_endif"$,;
+					fprint	fout,$(asm_label)"_else:"$,;
+					fprint	fout,"// negative"$,;
+					fprint	fout,$(str_not)"	WORD_LO"$,;
+					fprint	fout,$(str_or)$,;
+					fprint	fout,$(asm_label)"_endif:"$,;
+
+					sft=sft - 16;
+				}
+				strcmp	cmp=$(opr),">>>";
+				if (cmp=0)
+				{
+					fprint	fout,"exchl"$,;
+					fprint	fout,"and	WORD_LO"$,;
+
+					sft=sft - 16;
+				}
+			}
 			// more than 7
-			if (sft>7)
+			if (opt_cpu_mod!=opt_core_nd & sft>7)
 			{
 				strcmp	cmp=$(opr),"<<";
 				if (cmp=0)
@@ -2855,8 +3008,8 @@ if (false)
 
 		// assembler
 		fprint	fout,"// swap "$(vnam1)" and "$(vnam2)$,;
-		fprint	fout,"stw	["$(vnam1)"],["$(vnam2)"],"$(vnam1)$,;
-		fprint	fout,"stw	"$(vnam2)$,;
+		fprint	fout,"st$(z)	["$(vnam1)"],["$(vnam2)"],"$(vnam1)$,;
+		fprint	fout,"st$(z)	"$(vnam2)$,;
 	}
 	procedure	do_blk_mcoc_task
 	{
@@ -3022,12 +3175,12 @@ if (false)
 		// assembler
 //	%%%%%%%%%%%%%%%%	blky2sama_stnd.incl
 		fprint	fout,"// clip ("$(nval)","$(nlow)","$(nhgh)")"$,;
-		fprint	fout,"stw	_r0"$,;				// X,LO; r0=HI
+		fprint	fout,"st$(z)	_r0"$,;			// X,LO; r0=HI
 		fprint	fout,"dupl"$,;					// X,LO,LO
-		fprint	fout,"stw	_r1"$,;				// X,LO; r1=LO
+		fprint	fout,"st$(z)	_r1"$,;			// X,LO; r1=LO
 		fprint	fout,"swap"$,;					// LO,X
 		fprint	fout,"dupl"$,;					// LO,X,X
-		fprint	fout,"stw	_r2"$,;				// LO,X; r2=X
+		fprint	fout,"st$(z)	_r2"$,;			// LO,X; r2=X
 		fprint	fout,"// X<=LO? LO"$,;
 		fprint	fout,"cmp"$,;					// NCVZS(LO-X)
 		fprint	fout,"and	sama_cmp_sf"$,;		// S(LO<X)
@@ -3042,7 +3195,7 @@ if (false)
 		fprint	fout,"and	sama_cmp_sf"$,;		// HI,S(X<HI)
 		fprint	fout,"njmp	"$(asm_label)$,;	// HI
 		fprint	fout,"pop"$,;					// -
-		fprint	fout,"ldw	_r2"$,;				// X
+		fprint	fout,"ld$(z)	_r2"$,;			// X
 		fprint	fout,$(asm_label)":"$,;
 	}
 	procedure	do_blk_math_number
@@ -3128,7 +3281,7 @@ if (false)
 		// assembler
 		fprint	fout,"// "$(vnam)" += "$(nval)$,;
 		fprint	fout,"add	["$(vnam)"]"$,;
-		fprint	fout,"stw	"$(vnam)$,;
+		fprint	fout,"st$(z)	"$(vnam)$,;
 	}
 	procedure	do_blk_mcoc_math_arithmetic
 	{
@@ -3282,7 +3435,7 @@ if (false)
 			fprint	fout,"// discard Quo"$,;
 			fprint	fout,"pop"$,;
 			fprint	fout,"// load Rem"$,;
-			fprint	fout,"ldw	_r1"$,;
+			fprint	fout,"ld$(z)	_r1"$,;
 
 			mlet	opr="";
 		}
@@ -3294,14 +3447,14 @@ if (false)
 		if (cmp=0)
 		{
 //	%%%%%%%%%%%%%%%%	blky2sama_stnd.incl
-			fprint	fout,"stw	_r1"$,;			// [_r0]
+			fprint	fout,"st$(z)	_r1"$,;		// [_r0]
 			fprint	fout,"dupl"$,;				// [_r0],[_r0]
 			fprint	fout,"cmp	[_r1]"$,;		// [_r0],NCVZS([_r0]-[_r1])
 			fprint	fout,"and	sama_cmp_sf"$,;	// [_r0],S([_r0]<[_r1])
 			asm_label;
 			fprint	fout,$(mne)"	"$(asm_label)$,;	// [_r0]
 			fprint	fout,"pop"$,;
-			fprint	fout,"ldw	_r1"$,;					// [_r1]
+			fprint	fout,"ld$(z)	_r1"$,;				// [_r1]
 			fprint	fout,$(asm_label)":"$,;
 
 			mlet	opr="";
@@ -3356,7 +3509,7 @@ if (false)
 		mlet	do_blk_mcoc_matf_number="float["$(nval)"]";
 
 		// assembler
-		fprint	fout,"push	half["$(nval)"]"$,;
+		fprint	fout,"push	flo$(z)["$(nval)"]"$,;
 
 		val_done=true;
 	}
@@ -3388,7 +3541,7 @@ if (false)
 		register_vars	$(vnam);
 
 		// assembler
-		fprint	fout,"ldw	"$(vnam)$,;
+		fprint	fout,"ld$(z)	"$(vnam)$,;
 	}
 	procedure	do_blk_mcoc_matf_variables_set
 	{
@@ -3434,7 +3587,7 @@ if (false)
 
 		// assembler
 		fprint	fout,"// "$(vnam)"="$(nval)$,;
-		fprint	fout,"stw	"$(vnam)$,;
+		fprint	fout,"st$(z)	"$(vnam)$,;
 	}
 	procedure	do_blk_mcoc_matf_change
 	{
@@ -3488,7 +3641,7 @@ if (false)
 		// assembler
 		fprint	fout,"// "$(vnam)" += "$(nval)$,;
 		fprint	fout,"fadd	["$(vnam)"]"$,;
-		fprint	fout,"stw	"$(vnam)$,;
+		fprint	fout,"st$(z)	"$(vnam)$,;
 	}
 	procedure	do_blk_mcoc_matf_array_get
 	{
@@ -3536,8 +3689,9 @@ if (false)
 		// assembler
 		fprint	fout,"// "$(vnam)"["$(nidx)"]"$,;
 		fprint	fout,"lsl"$,;
+		fprint	fout,"$(z$(z))lsl"$,;
 		fprint	fout,"add	["$(vnam)"]"$,;
-		fprint	fout,"ldw"$,;
+		fprint	fout,"ld$(z)"$,;
 	}
 	procedure	do_blk_mcoc_matf_array_set
 	{
@@ -3586,6 +3740,7 @@ if (false)
 
 						// assembler
 						fprint	fout,"lsl"$,;
+						fprint	fout,"$(z$(z))lsl"$,;
 					}
 					strcmp	cmp=$(dnam),"VAL";
 					if (cmp=0)
@@ -3600,7 +3755,7 @@ if (false)
 		fprint	fout,"// "$(vnam)"["$(nidx)"]="$(nval)$,;
 		fprint	fout,"swap"$,;
 		fprint	fout,"add	["$(vnam)"]"$,;
-		fprint	fout,"stw"$,;
+		fprint	fout,"st$(z)"$,;
 	}
 	procedure	do_blk_mcoc_matf_arithmetic
 	{
@@ -3815,7 +3970,7 @@ if (false)
 			// assembler
 //	%%%%%%%%%%%%%%%%	blky2sama_math.incl
 			fprint	fout,"// A%B=A - trunc (A/B)*B"$,;
-			fprint	fout,"stw	_r0"$,;		// A
+			fprint	fout,"st$(z)	_r0"$,;		// A
 			fprint	fout,"dupl"$,;			// A,A
 			fprint	fout,"fdiv	[_r0]"$,;	// A,A/B
 			fprint	fout,"ftrunc	0"$,;	// A,trunc(A/B)
@@ -3833,7 +3988,7 @@ if (false)
 			mlet	opr="";
 
 			// assembler
-			fprint	fout,"stw	_r0"$,;				// A
+			fprint	fout,"st$(z)	_r0"$,;			// A
 			fprint	fout,"dupl"$,;					// A,A
 			fprint	fout,"fcmp	[_r0]"$,;			// A,NCVZ(A-B)
 			fprint	fout,"and	sama_hcmp_nf"$,;	// A,N(A<B)
@@ -3848,7 +4003,7 @@ if (false)
 				fprint	fout,"njmp	"$(asm_label)$,;	// A
 			}
 			fprint	fout,"pop"$,;
-			fprint	fout,"ldw	_r0"$,;					// B
+			fprint	fout,"ld$(z)	_r0"$,;				// B
 			fprint	fout,$(asm_label)":"$,;
 		}
 
@@ -4111,7 +4266,7 @@ if (false)
 		fprint	fout,"lsl"$,;
 		fprint	fout,"lsr"$,;
 		fprint	fout,"// isinf ("$(nval)")"$,;
-		fprint	fout,"fcmp	half_inf"$,;
+		fprint	fout,"fcmp	_rtlb_inf$(z)"$,;
 		fprint	fout,"and	sama_hcmp_cf"$,;
 		fprint	fout,"swap	false"$,;
 		asm_label;
@@ -4157,7 +4312,7 @@ if (false)
 		// assembler
 //	%%%%%%%%%%%%%%%%	blky2sama_math.incl
 		fprint	fout,"// isnan ("$(nval)")"$,;
-		fprint	fout,"fcmp	half_nan"$,;
+		fprint	fout,"fcmp	_rtlb_nan$(z)"$,;
 		fprint	fout,"and	sama_hcmp_cf"$,;
 		fprint	fout,"swap	false"$,;
 		asm_label;
@@ -4785,7 +4940,7 @@ else
 		fprint	fout,$,;
 		fprint	fout,"// repeat loop"$,;
 		fprint	fout,"// backup _rpt_cnt variable"$,;
-		fprint	fout,"stw	[_rpt_cnt],"$(alab)"_rpt_cnt"$,;
+		fprint	fout,"st$(z)	[_rpt_cnt],"$(alab)"_rpt_cnt"$,;
 
 		// register control variable
 		register_vars	"_rpt_cnt";
@@ -4812,7 +4967,7 @@ else
 
 					// assembler
 					fprint	fout,"// _rpt_cnt="$(rcnt)$,;
-					fprint	fout,"stw	_rpt_cnt"$,;
+					fprint	fout,"st$(z)	_rpt_cnt"$,;
 					fprint	fout,"// repeat ("$(rcnt)")"$,;
 					fprint	fout,$(alab)"_repeat:"$,;
 					fprint	fout,"// _rpt_cnt<1 ?"$,;
@@ -4862,12 +5017,12 @@ else
 					fprint	fout,$(alab)"_continue:"$,;
 					fprint	fout,"sub	[_rpt_cnt],1"$,;
 					fprint	fout,"dupl"$,;
-					fprint	fout,"stw	_rpt_cnt"$,;
+					fprint	fout,"st$(z)	_rpt_cnt"$,;
 					fprint	fout,"cjmp	"$(alab)"_repeat"$,;
 					fprint	fout,$,;
 					fprint	fout,$(alab)"_break:"$,;
 					fprint	fout,"// restore _rpt_cnt variable"$,;
-					fprint	fout,"stw	["$(alab)"_rpt_cnt],_rpt_cnt"$,;
+					fprint	fout,"st$(z)	["$(alab)"_rpt_cnt],_rpt_cnt"$,;
 					mlet	alab_loop="_auto_0000";
 
 					break;
@@ -5445,7 +5600,7 @@ else
 
 						// assembler
 						fprint	fout,"// "$(vnam)"="$(nfrm)$,;
-						fprint	fout,"stw	"$(vnam)$,;
+						fprint	fout,"st$(z)	"$(vnam)$,;
 						fprint	fout,$,;
 						fprint	fout,"// for-c while "$,;
 						fprint	fout,$(alab)"_forc:"$,;
@@ -5471,7 +5626,7 @@ else
 
 						// assembler
 						fprint	fout,"// "$(vnam)"="$(nwth)$,;
-						fprint	fout,"stw	"$(vnam)$,;
+						fprint	fout,"st$(z)	"$(vnam)$,;
 						fprint	fout,"jmp	"$(alab)"_forc"$,;
 						fprint	fout,$,;
 						fprint	fout,"// for-c block"$,;
@@ -5984,7 +6139,7 @@ else
 
 					// assembler
 					fprint	fout,"// "$(muta#(narg))"="$(do_$(dxml))$,;
-					fprint	fout,"stw	"$(muta#(narg))$,;
+					fprint	fout,"st$(z)	"$(muta#(narg))$,;
 				}
 			}
 		}
@@ -6095,7 +6250,14 @@ else
 	fprint	fout,"// "$(prog_name)" ver."$(prog_vers)$,;
 	fprint	fout,"## assembler"$,;
 	fprint	fout,"asm	"$""mcoc_irom.mem"$"$,;
+	fprint	fout,"##@cpu_mod@"$,;
 	fprint	fout,"incl	"$""mcoc115.incl"$"$,;
+	fprint	fout,"## string macros"$,;
+	fprint	fout,"def	s,"$""@sim_mod@"$""	// simulation="
+			$"$"" / fpga="$""##"$"$,;
+	fprint	fout,"def	z,"$""@cpu_mod@"$""	// access size l(long) / w(word)"$,;
+	fprint	fout,"def	zw,"$""##"$"$,;
+	fprint	fout,"def	zl,"$"""$"$,;
 	fprint	fout,"## constants"$,;
 	fprint	fout,"equ	_rtlb_fpu_need,@fpu_need@"$,;
 	fprint	fout,"##@equs_def@"$,;
@@ -6268,6 +6430,8 @@ else
 			fprint	fout,"## define variables"$,;
 			fprint	fout,"equ	_rtlb_var_sizw,2"$,;
 			fprint	fout,"equ	_rtlb_var_sftw,1"$,;
+			fprint	fout,"equ	_rtlb_var_sizl,4"$,;
+			fprint	fout,"equ	_rtlb_var_sftl,2"$,;
 			fprint	fout,"equ	_va,iramtop"$,;
 			fprint	fout,"equ	_rtlb_var_top,_va"$,;
 
@@ -6278,7 +6442,7 @@ else
 			{
 				// assembler
 				fprint	fout,"equ	"$(vlst_vars#(idx))",_va"$,;
-				fprint	fout,"equ	_va,_va+_rtlb_var_sizw"$,;
+				fprint	fout,"equ	_va,_va+_rtlb_var_siz$(z)"$,;
 
 				// continue
 				idx=idx + 1;
@@ -6295,8 +6459,8 @@ else
 				fprint	fout,"## define allocation buffers"$,;
 				while (idx<alst_cnt)
 				{
-					fprint	fout,"equ	_va,(_va+_rtlb_var_sizw-1)/"
-							"_rtlb_var_sizw*_rtlb_var_sizw	// align"$,;
+					fprint	fout,"equ	_va,(_va+_rtlb_var_siz$(z)-1)/"
+							"_rtlb_var_siz$(z)*_rtlb_var_siz$(z)	// align"$,;
 					fprint	fout,"equ	"$(alst_lnam_#(idx))",_va"$,;
 					fprint	fout,"equ	_va,_va+("$(alst_asiz_#(idx))")"$,;
 
@@ -6307,6 +6471,22 @@ else
 				fprint	fout,"equ	_rtlb_var_alloc,_va"$,;
 			}
 			fprint	fout,"equ	_rtlb_var_array,_va"$,;
+
+			// continue
+			fgets	fin,lbuf;
+			continue;
+		}
+		pindex	cmp=$(lbuf),"^#@cpu_mod@$";
+		if (cmp>0)
+		{
+			if (opt_cpu_mod=opt_core_nd)
+			{
+				fprint	fout,"mode	Neodymium"$,;
+			}
+			else
+			{
+				fprint	fout,"mode	Samarium"$,;
+			}
 
 			// continue
 			fgets	fin,lbuf;
@@ -6327,6 +6507,22 @@ fprint	fout,"//incl	"$"$(mynam)"_libstnd$(z).incl"$"$,;
 		}
 
 		sub		"@fpu_need@",$(str_bool#(opt_fpu_need)),lbuf;
+		if (opt_cpu_mod=opt_core_nd)
+		{
+			sub		"@cpu_mod@","l",lbuf;
+		}
+		else
+		{
+			sub		"@cpu_mod@","w",lbuf;
+		}
+		if (opt_sim_mod)
+		{
+			sub		"@sim_mod@","",lbuf;
+		}
+		else
+		{
+			sub		"@sim_mod@","#",lbuf;
+		}
 		fputl	fout,$(lbuf);
 
 		// continue
@@ -6336,17 +6532,17 @@ fprint	fout,"//incl	"$"$(mynam)"_libstnd$(z).incl"$"$,;
 	// assembler
 	fprint	fout,$,;
 	fprint	fout,"// program size / variable area size"$,;
-	fprint	fout,"align	_rtlb_var_sizw"$,;
+	fprint	fout,"align	_rtlb_var_siz$(z)"$,;
 	fprint	fout,"_rtlb_prog_size:"$,;
-	fprint	fout,"datw	lab__rtlb_prog_bottom"$,;
+	fprint	fout,"dat$(z)	lab__rtlb_prog_bottom"$,;
 	fprint	fout,"// array buffer (bottom address)"$,;
-	fprint	fout,"datw	_rtlb_var_array"$,;
+	fprint	fout,"dat$(z)	_rtlb_var_array"$,;
 	fprint	fout,"// string buffer (bottom address)"$,;
-	fprint	fout,"datw	_rtlb_null"$,;
+	fprint	fout,"dat$(z)	_rtlb_null"$,;
 	fprint	fout,"// static variables (bottom address)"$,;
-	fprint	fout,"datw	_rtlb_var_static"$,;
+	fprint	fout,"dat$(z)	_rtlb_var_static"$,;
 	fprint	fout,"// run time library version"$,;
-	fprint	fout,"datw	_rtlb_vers"$,;
+	fprint	fout,"dat$(z)	_rtlb_vers"$,;
 	fprint	fout,"_rtlb_prog_bottom:"$,;
 
 	// close files

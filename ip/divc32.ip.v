@@ -14,7 +14,7 @@ module divc32
 //
 //
 //	2021/05/22	ver.1.00
-//		step division using 4 bits flush divider
+//		step division using 4 bit flush divider
 //		32/32=32...32: 12~17 cycles, instruction base
 //		16/16=16...16: 6~10 cycles, instruction base
 //

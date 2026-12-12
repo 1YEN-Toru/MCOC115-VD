@@ -63,6 +63,12 @@ model	"Samarium.ASM peep hole optimizer"
 			" divs*  "
 			" divu*  "
 			"";
+	macro	inst_nd=					// Neodymium instructions
+			" exchw  "
+			" exchl  "
+			" ldl    "
+			" stl    "
+			"";
 	macro	psei_eimm5=
 			"push	0        "
 			"push	1        "
@@ -86,6 +92,22 @@ model	"Samarium.ASM peep hole optimizer"
 			"push	true     "
 			"push	false    "
 			"";
+	macro	psei_eimm5_nd=
+			"push	4        "
+			"push	5        "
+			"push	6        "
+			"push	7        "
+			"push	8        "
+			"push	9        "
+			"push	10       "
+			"push	11       "
+			"push	12       "
+			"push	13       "
+			"push	14       "
+			"push	15       "
+			"push	WORD_LO  "
+			"push	WORD_SG  "
+			"";
 	macro	str_not="NOT";
 	tolower		str_not;
 
@@ -99,6 +121,7 @@ model	"Samarium.ASM peep hole optimizer"
 	var		fsiz;
 	var		n_iter;
 	var		decl_var;
+	var		mode_nd;
 	macro	lbuf;
 	macro	nbuf;
 	macro	cbuf;
@@ -257,7 +280,11 @@ model	"Samarium.ASM peep hole optimizer"
 		pindex	cmp=$(nbuf),"^push	";
 		if (cmp<=0)
 		{
-			pindex	cmp=$(nbuf),"^ld[bw]	";
+			pindex	cmp=$(nbuf),"^ld[bwl]	";
+		}
+		if (cmp<=0)
+		{
+			pindex	cmp=$(nbuf),"^ld\$\(z\)	";
 		}
 		if (cmp<=0)
 		{
@@ -391,25 +418,51 @@ model	"Samarium.ASM peep hole optimizer"
 		strcmp	cmp=$(nbuf),"lsr";
 		if (cmp=0)
 		{
-			mlet	lbuf2="(("$(lbuf2)")>>1)&0x7fff";
+			if (mode_nd)
+			{
+				mlet	lbuf2="(("$(lbuf2)")>>1)&0x7fff_ffff";
+			}
+			else
+			{
+				mlet	lbuf2="(("$(lbuf2)")>>1)&0x7fff";
+			}
 			do_post=true;
 		}
 		strcmp	cmp=$(nbuf),"asr";
 		if (cmp=0)
 		{
-			mlet	lbuf2="((("$(lbuf2)")<<16)>>16)>>1";
+			if (mode_nd)
+			{
+				mlet	lbuf2="("$(lbuf2)")>>1";
+			}
+			else
+			{
+				mlet	lbuf2="((("$(lbuf2)")<<16)>>16)>>1";
+			}
 			do_post=true;
 		}
 		strcmp	cmp=$(nbuf),"cend";
+		if (cmp)
+		{
+			strcmp	cmp=$(nbuf),"exchw";
+		}
 		if (cmp=0)
 		{
-			mlet	lbuf2="((("$(lbuf2)")&0xff)<<8)|((("$(lbuf2)")>>8)&0xff)";
+			mlet	lbuf2="((("$(lbuf2)")&0x00ff_00ff)<<8)|"
+					"((("$(lbuf2)")>>8)&0x00ff_00ff)";
 			do_post=true;
 		}
 		strcmp	cmp=$(nbuf),"neg";
 		if (cmp=0)
 		{
 			mlet	lbuf2="-("$(lbuf2)")";
+			do_post=true;
+		}
+		strcmp	cmp=$(nbuf),"exchl";
+		if (mode_nd & cmp=0)
+		{
+			mlet	lbuf2="((("$(lbuf2)")&0xffff)<<16)|"
+					"((("$(lbuf2)")>>16)&0xffff)";
 			do_post=true;
 		}
 
@@ -463,7 +516,7 @@ model	"Samarium.ASM peep hole optimizer"
 		var		num;
 		var		sttc;
 		var		ldst;					// ld=0 / st=1
-		var		asiz;					// b=0 / w=1
+		var		asiz;					// b=0 / w=1 / l=2 / z=3
 
 		field	num=lbuf;
 		psub	"//.*","",lbuf2;
@@ -483,7 +536,7 @@ model	"Samarium.ASM peep hole optimizer"
 		strcmp	cmp=$(lbuf),"ld",left;
 		if (cmp)
 		{
-			// stb/stw
+			// stb/stw/stl/st$(z)
 			ldst=0b10;
 		}
 		pindex	cmp=$(lbuf),"^..w	";
@@ -492,14 +545,34 @@ model	"Samarium.ASM peep hole optimizer"
 			// ldw/stw
 			asiz=0x10;
 		}
+		pindex	cmp=$(lbuf),"^..l	";
+		if (cmp>0)
+		{
+			// ldl/stl
+			asiz=0x20;
+		}
+		pindex	cmp=$(lbuf),"^..\$\(z\)	";
+		if (cmp>0)
+		{
+			// ld$(z)/st$(z)
+			asiz=0x30;
+		}
 
 		mlet	cbuf="";
 		ftell	fin,fpos;
 		get_next_inst;
-		pindex	cmp=$(nbuf),"^ld[bw]	";
+		pindex	cmp=$(nbuf),"^ld[bwl]	";
 		if (cmp<=0)
 		{
-			pindex	cmp=$(nbuf),"^st[bw]	";
+			pindex	cmp=$(nbuf),"^ld\$\(z\)	";
+		}
+		if (cmp<=0)
+		{
+			pindex	cmp=$(nbuf),"^st[bwl]	";
+		}
+		if (cmp<=0)
+		{
+			pindex	cmp=$(nbuf),"^st\$\(z\)	";
 		}
 		if (cmp<=0)
 		{
@@ -509,7 +582,7 @@ model	"Samarium.ASM peep hole optimizer"
 		strcmp	cmp=$(nbuf),"ld",left;
 		if (cmp)
 		{
-			// stb/stw
+			// stb/stw/stl/st$(z)
 			ldst=@(ldst | 0b01);
 		}
 		pindex	cmp=$(nbuf),"^..w	";
@@ -518,13 +591,25 @@ model	"Samarium.ASM peep hole optimizer"
 			// ldw/stw
 			asiz=@(asiz | 0x01);
 		}
+		pindex	cmp=$(nbuf),"^..l	";
+		if (cmp>0)
+		{
+			// ldl/stl
+			asiz=@(asiz | 0x02);
+		}
+		pindex	cmp=$(nbuf),"^..\$\(z\)	";
+		if (cmp>0)
+		{
+			// ld$(z)/st$(z)
+			asiz=@(asiz | 0x03);
+		}
 
 		field	num=nbuf;
 		psub	"//.*","",nbuf2;
 		psub	"#.*","",nbuf2;
 		index	num=$(nbuf2),",";
 		strcmp	cmp=$(lbuf2),$(nbuf2);
-		if (num>0 | cmp | !(asiz=0x00 | asiz=0x11))
+		if (num>0 | cmp | !(asiz=0x00 | asiz=0x11 | asiz=0x22 | asiz=0x33))
 		{
 			fseek	fin,fpos;
 			return;
@@ -760,6 +845,23 @@ model	"Samarium.ASM peep hole optimizer"
 				}
 			}
 
+			// mode pseudo instruction
+			strcmp	cmp=$(lbuf),"mode	",left;
+			if (cmp=0)
+			{
+				macro	cpu_nam;
+
+				mlet	cpu_nam=$(lbuf);
+				sub		"mode	","",cpu_nam;
+				strcmp	cmp=$(cpu_nam),"Neodymium",ics_left;
+				if (cmp=0)
+				{
+					mode_nd=true;
+					strcat	inst,$(inst_nd);
+					strcat	psei_eimm5,$(psei_eimm5_nd);
+				}
+			}
+
 			// optimization
 			if (optm_enb_bool_cnjmp)
 			{
@@ -790,7 +892,11 @@ model	"Samarium.ASM peep hole optimizer"
 				pindex	cmp=$(lbuf),"^push	";
 				if (cmp<=0)
 				{
-					pindex	cmp=$(lbuf),"^ld[bw]	";
+					pindex	cmp=$(lbuf),"^ld[bwl]	";
+				}
+				if (cmp<=0)
+				{
+					pindex	cmp=$(lbuf),"^ld\$\(z\)	";
 				}
 				if (cmp>0)
 				{
@@ -823,10 +929,18 @@ model	"Samarium.ASM peep hole optimizer"
 			}
 			if (optm_enb_sttc_ldst)
 			{
-				pindex	cmp=$(lbuf),"^ld[bw]	";
+				pindex	cmp=$(lbuf),"^ld[bwl]	";
 				if (cmp<=0)
 				{
-					pindex	cmp=$(lbuf),"^st[bw]	";
+					pindex	cmp=$(lbuf),"^ld\$\(z\)	";
+				}
+				if (cmp<=0)
+				{
+					pindex	cmp=$(lbuf),"^st[bwl]	";
+				}
+				if (cmp<=0)
+				{
+					pindex	cmp=$(lbuf),"^st\$\(z\)	";
 				}
 				if (cmp>0)
 				{
@@ -840,7 +954,7 @@ model	"Samarium.ASM peep hole optimizer"
 				pindex	cmp=$(lbuf),"^push	";
 				if (cmp<=0)
 				{
-					pindex	cmp=$(lbuf),"^ldw	";
+					pindex	cmp=$(lbuf),"^ld\$\(z\)	";
 				}
 				if (cmp>0)
 				{

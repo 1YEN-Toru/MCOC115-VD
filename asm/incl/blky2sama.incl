@@ -3,15 +3,44 @@
 //		(c) 2026	1YEN Toru
 //
 //
+//		2026/12/12	ver.1.02
+//			corresponding to Neodymium
+//
 //		2026/06/06	ver.1.00
 //
 // ================================
 # ================================
 # constants
-equ		_rtlb_vers,0x0100				// beta(1),major(1),minor(2)
+equ		_rtlb_vers,0x0102				// beta(1),major(1),minor(2)
 equ		_rtlb_null,0x0000				// NULL pointer
 equ		_rtlb_rand_aw,16_385			// LCG parameters
 equ		_rtlb_rand_cw,12_345
+equ		_rtlb_rand_al,1_103_515_245
+equ		_rtlb_rand_cl,12_345
+# CPU
+equ		_rtlb_max_intw,0x7fff			// cpu: int16: maximum number
+equ		_rtlb_min_intw,0x8000			// cpu: int16: minimum number
+equ		_rtlb_max_intl,0x7fff_ffff		// cpu: int32: maximum number
+equ		_rtlb_min_intl,0x8000_0000		// cpu: int32: minimum number
+# FPU
+equ		_rtlb_infw,half_inf				// fpu: half: infinite number
+equ		_rtlb_infw_n,half_inf_n			// fpu: half: negative infinite number
+equ		_rtlb_maxw,half_max				// fpu: half: 65504
+equ		_rtlb_maxw_n,half_max_n			// fpu: half: -65504
+equ		_rtlb_minw,half_min				// fpu: half: 6.10e-05
+equ		_rtlb_minw_n,half_min_n			// fpu: half: -6.10e-05
+equ		_rtlb_nanw,half_nan				// fpu: half: not a number
+equ		_rtlb_zerw,half_zer				// fpu: half: zero
+equ		_rtlb_zerw_n,half_zer_n			// fpu: half: negative zero
+equ		_rtlb_infl,sngl_inf				// fpu: float: infinite number
+equ		_rtlb_infl_n,sngl_inf_n			// fpu: float: negative infinite number
+equ		_rtlb_maxl,sngl_max				// fpu: float: 3.4028235e+38
+equ		_rtlb_maxl_n,sngl_max_n			// fpu: float: -3.4028235e+38
+equ		_rtlb_minl,sngl_min				// fpu: float: 1.1754944e-38
+equ		_rtlb_minl_n,sngl_min_n			// fpu: float: -1.1754944e-38
+equ		_rtlb_nanl,sngl_nan				// fpu: float: not a number
+equ		_rtlb_zerl,sngl_zer				// fpu: float: zero
+equ		_rtlb_zerl_n,sngl_zer_n			// fpu: float: negative zero
 # ================================
 
 
@@ -79,7 +108,7 @@ cjmp	_rtlb_cpu0_vld
 pop
 push	_rtlb_null
 _rtlb_cpu0_vld:
-stw		_rtlb_int_vec
+st$(z)	_rtlb_int_vec
 // jump to the main
 jmp		_rtlb_main
 
@@ -94,7 +123,7 @@ cjmp	_rtlb_cpu2_vld
 pop
 push	_rtlb_null
 _rtlb_cpu2_vld:
-stw		_rtlb_int_vec
+st$(z)	_rtlb_int_vec
 // jump to the main
 njmp	[_rtlb_cpu2],_rtlb_prog_halt
 jal		[_rtlb_cpu2]
@@ -112,7 +141,7 @@ cjmp	_rtlb_cpup_vld
 pop
 push	_rtlb_null
 _rtlb_cpup_vld:
-stw		_rtlb_int_vec
+st$(z)	_rtlb_int_vec
 // jump to the main
 njmp	[_rtlb_poly],_rtlb_prog_halt
 jal		[_rtlb_poly]
@@ -129,8 +158,8 @@ push	_rtlb_var_top					// vtop
 _rtlb_iniv_loop:
 dupl									// vtop,vtop
 swap	0								// vtop,0,vtop
-stw										// vtop
-add		_rtlb_var_sizw					// vtop+SIZ
+st$(z)									// vtop
+add		_rtlb_var_siz$(z)				// vtop+SIZ
 dupl									// vtop+SIZ,vtop+SIZ
 sub		_rtlb_var_static				// vtop+SIZ,(vtop+SIZ)-vstc
 and		SGN_BIT							// vtop+SIZ,((vtop+SIZ)-vstc)&SGN
@@ -192,7 +221,7 @@ jmp		_rtlb_isr_comn
 
 
 // ================================
-// unsigned 16*16=16 bits shift multiply routine:
+// unsigned 16*16=16 [bit] (32 bit for Nd) shift multiply routine:
 //	operation:	pop STK1; pop STK2; push STK2*STK1
 //	memory:		_r0~_r2
 //	call:		mulu* A,B
@@ -201,36 +230,36 @@ jmp		_rtlb_isr_comn
 mulu:
 // parameter
 swap
-stw		_r1
+st$(z)	_r1
 swap
-stw		_r2
-// check MULC16
+st$(z)	_r2
+// check MULC
 and		CPU_STS,sama_sts_mulc
 njmp	_rtlb_smu_no_mulc
-// use MULC16
+// use MULC
 mulu	[_r2],[_r1]
-stw		_r0
+st$(z)	_r0
 jmp		_rtlb_smu_return
 _rtlb_smu_no_mulc:
 // initialize
-stw		0,_r0
+st$(z)	0,_r0
 // loop
 _rtlb_smu_loop:
 dupl	[_r1]
 and		0x01
 njmp	_rtlb_smu_not_add
 add		[_r0],[_r2]
-stw		_r0
+st$(z)	_r0
 _rtlb_smu_not_add:
 lsr
 dupl
-stw		_r1
+st$(z)	_r1
 // break if _r1=0
 njmp	_rtlb_smu_break
 // end of loop
 lsl		[_r2]
 dupl
-stw		_r2
+st$(z)	_r2
 cjmp	_rtlb_smu_loop
 _rtlb_smu_break:
 // end of subroutine
@@ -239,7 +268,7 @@ swap	[_r0]							// Prd
 rtn
 
 // ================================
-// signed 16*16=16 bits shift multiply routine:
+// signed 16*16=16 [bit] (32 bit for Nd) shift multiply routine:
 //	operation:	pop STK1; pop STK2; push STK2*STK1
 //	memory:		_r0~_r3
 //	call:		muls* A,B
@@ -248,22 +277,22 @@ rtn
 muls:
 // parameter
 swap
-stw		_r1
+st$(z)	_r1
 swap
-stw		_r0
-// check MULC16
+st$(z)	_r0
+// check MULC
 and		CPU_STS,sama_sts_mulc
 njmp	_rtlb_sms_no_mulc
-// use MULC16
+// use MULC
 muls	[_r0],[_r1]
 dupl
-stw		_r0
+st$(z)	_r0
 jmp		_rtlb_sms_return
 _rtlb_sms_no_mulc:
 // sign
 eor		[_r0],[_r1]
 and		SGN_BIT
-stw		_r3
+st$(z)	_r3
 // absolute A,B
 dupl	[_r0]
 and		SGN_BIT
@@ -282,15 +311,15 @@ njmp	[_r3],_rtlb_sms_posi_p
 neg
 _rtlb_sms_posi_p:
 dupl
-stw		_r0
+st$(z)	_r0
 // end of subroutine
 _rtlb_sms_return:
 swap
 rtn
 
 // ================================
-// unsigned 16/16=16...16 bits shift divide routine:
-//	operation:	pop STK1; pop STK2; divide; push STK2/STK1;
+// unsigned 16/16=16...16 [bit] (32 bit for Nd) shift divide routine:
+//	operation:	pop STK1; pop STK2; push STK2/STK1
 //	memory:		_r0~_r3
 //	call:		divu* A,B
 //	return:		A/B (also _r0=_r2=A/B, _r1=A%B)
@@ -298,22 +327,22 @@ rtn
 divu:
 // parameter
 swap
-stw		_r2
+st$(z)	_r2
 swap
-stw		_r0
-// check DIVC16
+st$(z)	_r0
+// check DIVC
 and		CPU_STS,sama_sts_divc
 njmp	_rtlb_sdu_no_divc
-// use DIVC16
+// use DIVC
 divu	[_r0],[_r2]						// Quo
-stw		_r0								// _r0=Quo
+st$(z)	_r0								// _r0=Quo
 divr	0,0								// Rem
-stw		_r1								// _r1=Rem
+st$(z)	_r1								// _r1=Rem
 jmp		_rtlb_sdu_return
 _rtlb_sdu_no_divc:
 // initialize
-stw		0,_r1
-stw		16,_r3
+st$(z)	0,_r1
+st$(z)	_rtlb_var_siz$(z)*8,_r3
 // loop
 _rtlb_sdu_loop:
 // lsl32 _r1:_r0
@@ -324,9 +353,9 @@ njmp	_rtlb_sdu_lsl32_noc				// [_r1],[_r1]<<1
 or		1								// [_r1],[_r1]<<1|1
 _rtlb_sdu_lsl32_noc:
 dupl									// [_r1],[_r1]<<1|1,[_r1]<<1|1
-stw		_r1								// [_r1'],[_r1]; _r1=[_r1]<<1|1
+st$(z)	_r1								// [_r1'],[_r1]; _r1=[_r1]<<1|1
 lsl		[_r0]							// [_r1'],[_r1],[_r0]<<1
-stw		_r0								// [_r1'],[_r1]; _r0=[_r0]<<1
+st$(z)	_r0								// [_r1'],[_r1]; _r0=[_r0]<<1
 // quotient
 swap									// [_r1],[_r1']
 and		SGN_BIT							// [_r1],[_r1']&SGN
@@ -338,40 +367,40 @@ _rtlb_sdu_quo_else:
 // can subtract, Quo=1 and subtract again
 sub		[_r2]							// [_r1]-[_r2]
 or		[_r0],1							// [_r1]-[_r2],[_r0]|1
-stw		_r0								// [_r1]-[_r2]; _r0=[_r0]|1
+st$(z)	_r0								// [_r1]-[_r2]; _r0=[_r0]|1
 _rtlb_sdu_quo_endif:
-stw		_r1								// _r1=[_r1]?[_r2]
+st$(z)	_r1								// _r1=[_r1]?[_r2]
 // end of loop
 sub		[_r3],1							// [_r3]-1
 dupl									// [_r3]-1,[_r3]-1
-stw		_r3								// [_r3]; _r3=[_r3]-1
+st$(z)	_r3								// [_r3]; _r3=[_r3]-1
 cjmp	_rtlb_sdu_loop
 // remainder
 lsl		[_r0]							// [_r0]<<1
-stw		_r0								// _r0=Quo
+st$(z)	_r0								// _r0=Quo
 dupl	[_r1]							// [_r1],[_r1]; =Rem
 and		SGN_BIT							// [_r1],[_r1]&SGN
 njmp	_rtlb_sdu_rem_else				// [_r1]
 // can not subtract, Quo=0 and add back
 add		[_r2]							// [_r1]+[_r2]
-stw		_r1								// _r1=Rem
+st$(z)	_r1								// _r1=Rem
 jmp		_rtlb_sdu_rem_endif
 _rtlb_sdu_rem_else:
 // can subtract, Quo|=1
 pop										// discard [_r1]
 or		[_r0],1							// [_r0]|1
-stw		_r0								// _r0=Quo
+st$(z)	_r0								// _r0=Quo
 _rtlb_sdu_rem_endif:
 // end of subroutine
 _rtlb_sdu_return:
 dupl	[_r0]							// Quo,Quo
-stw		_r2								// Quo; _r2=Quo for Mc compatibility
+st$(z)	_r2								// Quo; _r2=Quo for Mc compatibility
 swap									// Quo,PRG_CNT
 rtn										// Quo
 
 // ================================
-// signed 16/16=16...16 bits shift divide routine:
-//	operation:	pop STK1; pop STK2; divide; push STK2/STK1;
+// signed 16/16=16...16 [bit] (32 bit for Nd) shift divide routine:
+//	operation:	pop STK1; pop STK2; push STK2/STK1
 //	memory:		_r0~_r5
 //	call:		divs* A,B
 //	return:		A/B (also _r0=_r2=A/B, _r1=A%B)
@@ -379,27 +408,27 @@ rtn										// Quo
 divs:
 // parameter
 swap
-stw		_r1
+st$(z)	_r1
 swap
-stw		_r0
-// check DIVC16
+st$(z)	_r0
+// check DIVC
 and		CPU_STS,sama_sts_divc
 njmp	_rtlb_sds_no_divc
-// use DIVC16
+// use DIVC
 divs	[_r0],[_r1]						// Quo
-stw		_r0								// _r0=Quo
+st$(z)	_r0								// _r0=Quo
 divr	0,0								// Rem
-stw		_r1								// _r1=Rem
+st$(z)	_r1								// _r1=Rem
 jmp		_rtlb_sds_return
 _rtlb_sds_no_divc:
 // sign of remainder
 and		[_r0],SGN_BIT					// [_r0]&SGN
 dupl									// [_r0]&SGN,[_r0]&SGN
-stw		_r5								// [_r5]; _r5=[_r0]&SGN
+st$(z)	_r5								// [_r5]; _r5=[_r0]&SGN
 // sign of quotient
 eor		[_r1]							// [_r5]^[_r1]
 and		SGN_BIT							// ([_r5]^[_r1])&SGN
-stw		_r4								// _r4=([_r5]^[_r1])&SGN
+st$(z)	_r4								// _r4=([_r5]^[_r1])&SGN
 // absolute A,B
 dupl	[_r0]							// [_r0],[_r0]
 and		SGN_BIT							// [_r0],[_r0]&SGN
@@ -416,17 +445,17 @@ divu*									// Quo; _r1=Rem
 // sign of remainder
 njmp	[_r5],_rtlb_sds_posi_r			// Quo
 neg		[_r1]							// Quo,-Rem
-stw		_r1								// Quo; _r1=-Rem
+st$(z)	_r1								// Quo; _r1=-Rem
 _rtlb_sds_posi_r:
 // sign of quotient
 njmp	[_r4],_rtlb_sds_posi_q			// Quo
 neg										// -Quo
 _rtlb_sds_posi_q:
-stw		_r0								// _r0=Quo
+st$(z)	_r0								// _r0=Quo
 // end of subroutine
 _rtlb_sds_return:
 dupl	[_r0]							// Quo,Quo
-stw		_r2								// Quo; _r2=Quo for Mc compatibility
+st$(z)	_r2								// Quo; _r2=Quo for Mc compatibility
 swap									// Quo,PRG_CNT
 rtn										// Quo
 

@@ -374,8 +374,8 @@
 		- [Tennessine instruction set manual](https://hello.world.coocan.jp/ARDUINO26/a263_instset.html#MANTOP)
 	- [Blockly for Samarium manual](https://hello.world.coocan.jp/ARDUINO39/arduino39_6.html#BLKY4SAMA)
 		- [Blockly.XML to Samarium.ASM translator](https://hello.world.coocan.jp/ARDUINO39/arduino39_6.html#PROG)
-	- [Samarium / Neodymium assembler manual](https://hello.world.coocan.jp/ARDUINO38/a389_instset.html#ASM)
-		- [Samarium / Neodymium instruction set manual](https://hello.world.coocan.jp/ARDUINO38/a389_instset.html#MANTOP)
+	- [Samarium assembler manual](https://hello.world.coocan.jp/ARDUINO38/a389_instset.html#ASM)
+		- [Samarium instruction set manual](https://hello.world.coocan.jp/ARDUINO38/a389_instset.html#MANTOP)
 2. FPGA board
 	- [Digilent Cmod A7](https://digilent.com/reference/programmable-logic/cmod-a7/start)
 	- [Xilinx Artix-7 family XC7A35T](https://www.xilinx.com/products/silicon-devices/fpga/artix-7.html)

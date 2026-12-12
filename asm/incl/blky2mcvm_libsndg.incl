@@ -357,7 +357,7 @@ push$(z)	r0
 jal$(z)r7	_sndg_conv_mml_r1
 // "T"?
 pop$(z)	r2
-cmpi	r2,0at-asc_c2s
+cmpi	r2,0aT
 bne		_sndg_pp0_not_t
 // "T" command
 cmpi	r0,_sndg_err_bad_tempo
@@ -501,7 +501,7 @@ push$(z)	r0
 jal$(z)r7	_sndg_conv_mml_r1
 // "T"?
 pop$(z)	r2
-cmpi	r2,0at-asc_c2s
+cmpi	r2,0aT
 bne		_sndg_pp1_not_t
 // "T" command
 cmpi	r0,_sndg_err_bad_tempo

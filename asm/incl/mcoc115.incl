@@ -135,10 +135,10 @@ equ		sama_hcmp_nf,0x0080				// Sm/Nd: hcmp[N] flag
 equ		sama_hcmp_cf,0x0040				// Sm/Nd: hcmp[C] flag
 equ		sama_hcmp_vf,0x0020				// Sm/Nd: hcmp[V] flag
 equ		sama_hcmp_zf,0x0010				// Sm/Nd: hcmp[Z] flag
-equ		sama_sts_hfpu,0x0040			// Sm/Nd: CPU_STS[HFPU] bit
-equ		sama_sts_sfpu,0x0040			// Sm/Nd: CPU_STS[SFPU] bit
-equ		sama_sts_divc,0x0020			// Sm/Nd: CPU_STS[DIVC] bit
-equ		sama_sts_mulc,0x0010			// Sm/Nd: CPU_STS[MULC] bit
+equ		sama_sts_hfpu,0x0040			// Sm/Nd: CPU_STS[HFPU] flag
+equ		sama_sts_sfpu,0x0040			// Sm/Nd: CPU_STS[SFPU] flag
+equ		sama_sts_divc,0x0020			// Sm/Nd: CPU_STS[DIVC] flag
+equ		sama_sts_mulc,0x0010			// Sm/Nd: CPU_STS[MULC] flag
 equ		sama_sts_id_0,0x0000			// Sm/Nd: CPU_STS[IDn] field
 equ		sama_sts_id_1,0x0001
 equ		sama_sts_id_2,0x0002
