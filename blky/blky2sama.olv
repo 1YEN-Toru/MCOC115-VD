@@ -6291,51 +6291,51 @@ else
 	define_aryv;
 	fprint	fout,$,;
 	fprint	fout,"// task entry point"$,;
-	fprint	fout,"align	2"$,;
+	fprint	fout,"align	_rtlb_var_siz$(z)"$,;
 	fprint	fout,"_rtlb_cpu2:"$,;
 	if (tsk_def_cpu2)
 	{
-		fprint	fout,"datw	lab__rtlb_task_cpu2"$,;
+		fprint	fout,"dat$(z)	lab__rtlb_task_cpu2"$,;
 	}
 	else
 	{
-		fprint	fout,"datw	_rtlb_null"$,;
+		fprint	fout,"dat$(z)	_rtlb_null"$,;
 	}
 	fprint	fout,"_rtlb_poly:"$,;
 	if (tsk_def_poly)
 	{
-		fprint	fout,"datw	lab__rtlb_task_poly"$,;
+		fprint	fout,"dat$(z)	lab__rtlb_task_poly"$,;
 	}
 	else
 	{
-		fprint	fout,"datw	_rtlb_null"$,;
+		fprint	fout,"dat$(z)	_rtlb_null"$,;
 	}
 	fprint	fout,"_rtlb_irq:"$,;
 	if (tsk_def_irq)
 	{
-		fprint	fout,"datw	lab__rtlb_task_irq"$,;
+		fprint	fout,"dat$(z)	lab__rtlb_task_irq"$,;
 	}
 	else
 	{
-		fprint	fout,"datw	_rtlb_null"$,;
+		fprint	fout,"dat$(z)	_rtlb_null"$,;
 	}
 	fprint	fout,"_rtlb_irq2:"$,;
 	if (tsk_def_irq2)
 	{
-		fprint	fout,"datw	lab__rtlb_task_irq2"$,;
+		fprint	fout,"dat$(z)	lab__rtlb_task_irq2"$,;
 	}
 	else
 	{
-		fprint	fout,"datw	_rtlb_null"$,;
+		fprint	fout,"dat$(z)	_rtlb_null"$,;
 	}
 	fprint	fout,"_rtlb_irqp:"$,;
 	if (tsk_def_irqp)
 	{
-		fprint	fout,"datw	lab__rtlb_task_irqp"$,;
+		fprint	fout,"dat$(z)	lab__rtlb_task_irqp"$,;
 	}
 	else
 	{
-		fprint	fout,"datw	_rtlb_null"$,;
+		fprint	fout,"dat$(z)	_rtlb_null"$,;
 	}
 
 	// define string constants

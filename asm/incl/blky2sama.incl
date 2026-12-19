@@ -103,7 +103,7 @@ datw	_rtlb_cpu_0_1_15				// cpu15
 _rtlb_cpu_0_1_15:
 // set interrupt vector
 push	_rtlb_isr
-ldw		_rtlb_irq
+ld$(z)	_rtlb_irq
 cjmp	_rtlb_cpu0_vld
 pop
 push	_rtlb_null
@@ -118,7 +118,7 @@ jmp		_rtlb_main
 _rtlb_cpu_2:
 // set interrupt vector
 push	_rtlb_isr2
-ldw		_rtlb_irq2
+ld$(z)	_rtlb_irq2
 cjmp	_rtlb_cpu2_vld
 pop
 push	_rtlb_null
@@ -136,7 +136,7 @@ jmp		_rtlb_prog_halt
 _rtlb_cpu_3_14:
 // set interrupt vector
 push	_rtlb_isrp
-ldw		_rtlb_irqp
+ld$(z)	_rtlb_irqp
 cjmp	_rtlb_cpup_vld
 pop
 push	_rtlb_null
@@ -197,7 +197,7 @@ halt
 // ================================
 //	_rtlb_isr: for cpu0,1,15
 _rtlb_isr:
-ldw		_rtlb_irq
+ld$(z)	_rtlb_irq
 
 // ================================
 // subroutine jump to user task
@@ -214,13 +214,13 @@ rti
 // ================================
 //	_rtlb_isr2: for cpu2
 _rtlb_isr2:
-ldw		_rtlb_irq2
+ld$(z)	_rtlb_irq2
 jmp		_rtlb_isr_comn
 
 // ================================
 //	_rtlb_isrp: for cpu3~14 (poly-core)
 _rtlb_isrp:
-ldw		_rtlb_irqp
+ld$(z)	_rtlb_irqp
 jmp		_rtlb_isr_comn
 
 
