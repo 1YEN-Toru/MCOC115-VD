@@ -21,7 +21,7 @@ model	"Blockly.XML to Moscovium.ASM translator"
 //			fix: mcoc_stft_affine; correct control register name
 //
 //		2026/06/06	ver.2.04
-//			add: translator_options; @Sm@, @sama@, @Samarium@
+//			add: translator_options; @Sm@
 //			upd: logic_operation; right parameter evaluation
 //
 //		2026/04/29	ver.2.02
@@ -666,6 +666,10 @@ if (false)
 				opt_cpu_mod=opt_core_mc;
 			}
 			strcmp	cmp=$(copt#(idx)),"Nh",ics_match;
+			if (cmp)
+			{
+				strcmp	cmp=$(copt#(idx)),"_core32";
+			}
 			if (cmp=0)
 			{
 				if (opt_cpu_mod=opt_core_mc)

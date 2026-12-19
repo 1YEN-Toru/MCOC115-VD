@@ -179,6 +179,10 @@ and		[pordir],~0x07
 stw		pordir
 stw		0x07,porclr
 stw		0x02,porset
+$(s)// ********************************
+$(s)// simulation finish status
+$(s)stw	simfail,simfnsh
+$(s)// ********************************
 
 // ================================
 // program halt

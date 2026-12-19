@@ -661,6 +661,10 @@ if (false)
 				opt_cpu_mod=opt_core_sm;
 			}
 			strcmp	cmp=$(copt#(idx)),"Nd",ics_match;
+			if (cmp)
+			{
+				strcmp	cmp=$(copt#(idx)),"_core32";
+			}
 			if (cmp=0)
 			{
 				if (opt_cpu_mod=opt_core_sm)

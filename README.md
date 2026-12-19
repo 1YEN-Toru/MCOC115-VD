@@ -1,6 +1,6 @@
 --------
 # MCOC115-VD<!-- Moscovium series MCU project for Xilinx Vivado -->
- This is Moscovium series MCU project for Digilent Cmod A7 FPGA board.
+- This is Moscovium series MCU project for Digilent Cmod A7 FPGA board.
 
 ![cmod_a7](img/a266_cmoda7.jpg)
 
@@ -12,11 +12,11 @@
 	- 062 for Sm (Samarium), 060 for Nd (Neodymium).
 
 ## Moscovium series
- Moscovium is an [original 16 bit CPU core](https://hello.world.coocan.jp/ARDUINO15/arduino15_3.html).
+- Moscovium is an [original 16 bit CPU core](https://hello.world.coocan.jp/ARDUINO15/arduino15_3.html).
 
 ![Moscovium](img/a153_cpublk.png)
 
- More options for the [Moscovium series](https://hello.world.coocan.jp/ARDUINO15/a153_instset.html#LINEUP) here:
+- More options for the [Moscovium series](https://hello.world.coocan.jp/ARDUINO15/a153_instset.html#LINEUP) here:
 
 1. Tennessine
 	- 8 bit data path
@@ -55,61 +55,63 @@
 	- The number of cores is limited by the capacity of the FPGA chip and ability of the Vivado.
 
 ## Development of software
- Moscovium series MCU can be developed using Blockly and assembler.
+- Moscovium series MCU can be developed using Blockly and assembler.
 
-- Moscovium macro assembler: [asm_mcvm.olv](asm/asm_mcvm.olv)
-	- A script of [Olive+](https://hello.world.coocan.jp/VA008835/OLIVE+/Olive+.html).
-		- You need install Olive+ on your Windows PC.
-		- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
+	- Moscovium macro assembler: [asm_mcvm.olv](asm/asm_mcvm.olv)
+		- A script of [Olive+](https://hello.world.coocan.jp/VA008835/OLIVE+/Olive+.html).
+			- You need install Olive+ on your Windows PC.
+			- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
 
-- [Blockly for Moscovium](https://hello.world.coocan.jp/ARDUINO31/a316_blky2mcvm.html#MANTOP)
-	- Block base visual programming environment.<br>
-	![blky](img/a316_blky_edit.png)
-	- Build up blocks to control MCU.
-	- Download program code in XML format, and translate it to Moscovium assembler source list.
+	- [Blockly for Moscovium](https://hello.world.coocan.jp/ARDUINO31/a316_blky2mcvm.html#MANTOP)
+		- Block base visual programming environment.<br>
+		![blky](img/a316_blky_edit.png)
+		- Build up blocks to control MCU.
+		- Download program code in XML format, and translate it to Moscovium assembler source list.
 
-- Blockly.XML to Moscovium.ASM translator: [blky2mcvm.olv](blky/blky2mcvm.olv)
-	- A script of [Olive+](https://hello.world.coocan.jp/VA008835/OLIVE+/Olive+.html).
-		- You need install Olive+ on your Windows PC.
-		- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
+	- Blockly.XML to Moscovium.ASM translator: [blky2mcvm.olv](blky/blky2mcvm.olv)
+		- A script of [Olive+](https://hello.world.coocan.jp/VA008835/OLIVE+/Olive+.html).
+			- You need install Olive+ on your Windows PC.
+			- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
 
 ## Samarium series
- Samarium is an [original 16 bit ultra-small CPU core](https://hello.world.coocan.jp/ARDUINO38/arduino38_9.html). Neodymium, a 32 bit edition of Samarium is also available.
+- Samarium is an [original 16 bit ultra-small CPU core](https://hello.world.coocan.jp/ARDUINO38/arduino38_9.html).
+- Neodymium ([original 32 bit very-small CPU core](https://hello.world.coocan.jp/ARDUINO41/arduino41_7.html)), a 32 bit edition of Samarium is also available.
 
 ![Samarium](img/a391_cpublk.png)
 
-1. Samarium
+1. [Samarium](https://hello.world.coocan.jp/ARDUINO39/arduino39_1.html#HWDSGN)
 	- 16 bit data path
-	- [Stack machine](https://hello.world.coocan.jp/ARDUINO39/arduino39_1.html#HWDSGN)
+	- [Stack machine](https://hello.world.coocan.jp/ARDUINO38/arduino38_9.html#STKMACH)
 	- About 450\[LUT6\] / 90\[FF\] by Xilinx Vivado and Artix-7 family XC7A35T FPGA
 
-2. Neodymium
+2. [Neodymium](https://hello.world.coocan.jp/ARDUINO41/arduino41_7.html#NDYMBLK)
 	- 32 bit data path
 	- Stack machine
 	- About 800\[LUT6\] / 160\[FF\] by Xilinx Vivado and Artix-7 family XC7A35T FPGA
 	- Neodymium share the same instruction code as Samarium.
 		- They are downward compatible instruction sets.
 
- Samarium series MCU can be developed using Blockly and assembler.
+- Samarium series MCU can be developed using Blockly and assembler.
 
-- Samarium assembler: [asm_sama.olv](asm/asm_sama.olv)
-	- A script of [Olive+](https://hello.world.coocan.jp/VA008835/OLIVE+/Olive+.html).
-		- You need install Olive+ on your Windows PC.
-		- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
-	- [Assembler manual](https://hello.world.coocan.jp/ARDUINO38/a389_instset.html#ASM)
-- [Blockly for Samarium](https://hello.world.coocan.jp/ARDUINO39/arduino39_6.html#BLKY4SAMA)
-	- Block base visual programming environment.<br>
-	![blky4sama](img/a396_blky4sama.png)
-	- Build up blocks to control MCU.
-	- Download program code in XML format, and translate it to Samarium assembler source list.
-	- Blockly.XML to Samarium.ASM translator: [blky2sama.olv](blky/blky2sama.olv)
+	- Samarium assembler: [asm_sama.olv](asm/asm_sama.olv)
 		- A script of [Olive+](https://hello.world.coocan.jp/VA008835/OLIVE+/Olive+.html).
-		- You need install Olive+ on your Windows PC.
-		- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
-	- With peephole optimizer: [blky2sama_optimz.olv](blky/blky2sama_optimz.olv)
-		- By [adopting optimizer](https://hello.world.coocan.jp/ARDUINO41/arduino41_6.html#COMPARE),
-			- Execution speed about 16% faster.
-			- Object code size about 14% smaller.
+			- You need install Olive+ on your Windows PC.
+			- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
+		- [Assembler manual](https://hello.world.coocan.jp/ARDUINO38/a389_instset.html#ASM)
+
+	- [Blockly for Samarium](https://hello.world.coocan.jp/ARDUINO39/arduino39_6.html#BLKY4SAMA)
+		- Block base visual programming environment.<br>
+		![blky4sama](img/a396_blky4sama.png)
+		- Build up blocks to control MCU.
+		- Download program code in XML format, and translate it to Samarium assembler source list.
+		- Blockly.XML to Samarium.ASM translator: [blky2sama.olv](blky/blky2sama.olv)
+			- A script of [Olive+](https://hello.world.coocan.jp/VA008835/OLIVE+/Olive+.html).
+			- You need install Olive+ on your Windows PC.
+			- Olive+ can be download from [here](http://www.vector.co.jp/soft/winnt/art/se437034.html).
+		- With peephole optimizer: [blky2sama_optimz.olv](blky/blky2sama_optimz.olv)
+			- By [adopting optimizer](https://hello.world.coocan.jp/ARDUINO41/arduino41_6.html#COMPARE),
+				- Execution speed about 16% faster.
+				- Object code size about 14% smaller.
 
 --------
 # Directories and Files
@@ -146,9 +148,9 @@
 
 --------
 # IP Units
- See [MCU edition table](https://hello.world.coocan.jp/ARDUINO27/a274_edition.png) first.
+- See [MCU edition table](https://hello.world.coocan.jp/ARDUINO27/a274_edition.png) first.
 
- All links point to Japanese pages.
+- All links point to Japanese pages.
 
 ## CPU core
 - [Moscovium](https://hello.world.coocan.jp/ARDUINO/rindex.html#RI_MCVM)
@@ -171,10 +173,10 @@
 	- [Super Scalar](https://hello.world.coocan.jp/ARDUINO20/arduino20_8.html#NHSS) edition
 - [Samarium](https://hello.world.coocan.jp/ARDUINO38/arduino38_9.html)
 	- Original 16 bit ultra-small CPU core
-	- [Stack machine](https://hello.world.coocan.jp/ARDUINO39/arduino39_1.html#HWDSGN)
+	- [Stack machine](https://hello.world.coocan.jp/ARDUINO38/arduino38_9.html#STKMACH)
 - [Neodymium](https://hello.world.coocan.jp/ARDUINO41/arduino41_7.html)
 	- Original 32 bit very-small CPU core
-	- [Stack machine](https://hello.world.coocan.jp/ARDUINO39/arduino39_1.html#HWDSGN)
+	- Stack machine
 
 ## Co-processor
 - [MULC16](https://hello.world.coocan.jp/ARDUINO16/arduino16_2.html#FLSHMUL)
@@ -328,7 +330,7 @@
 
 --------
 # Configure MCU
- The following shows how to build an MCU from a project template \(MCOC115.xpr\).
+- The following shows how to build an MCU from a project template \(MCOC115.xpr\).
 
 1. Select the desired model name.
 	- See [MCU edition table](https://hello.world.coocan.jp/ARDUINO27/a274_edition.png).
@@ -350,13 +352,13 @@
 
 --------
 # Download
- Select "<>Code => Local => Download ZIP".
+- Select "<>Code => Local => Download ZIP".
 
- Unzip down loaded file.
+- Unzip down loaded file.
 
 --------
 # Documents
- You can see documentation in Japanese from links below.
+- You can see documentation in Japanese from links below.
 
 1. [Moscovium series MCU](https://hello.world.coocan.jp/ARDUINO15/a153_instset.html#LINEUP)
 	- [MCU model naming rule](https://hello.world.coocan.jp/ARDUINO15/arduino15_6.html#MCOC)
