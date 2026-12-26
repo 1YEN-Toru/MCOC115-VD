@@ -1,12 +1,15 @@
 model	"Blockly.XML to Moscovium.ASM translator"
 {
 	macro	prog_name="Blockly.XML to Moscovium.ASM translator";
-	macro	prog_vers="2.10";
+	macro	prog_vers="2.12";
 // ================================
 //
 //	Moscovium series Blockly.XML to Moscovium.ASM translator
 //		(c) 2024,2026	1YEN Toru
 //
+//
+//		2026/12/26	ver.2.12
+//			upd: mcoc_math_label: embedding translator option "^@[^@]+@$"
 //
 //		2026/10/03	ver.2.10
 //			upd: mcoc_pack_option; corresponding to "COND" field
@@ -2501,6 +2504,23 @@ fprint	fout,"// @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ # #"$,,val_done,cmp;
 			// ERROR:
 			errmsg	"mcoc_math_label: bad parameter";
 			leave	stop_error;
+		}
+
+		// translator option
+		pindex	cmp=$(lval),"@([^@]+)@";
+		while (cmp>0)
+		{
+			macro	tval=$(lval);
+			macro	sval;
+
+			psub	".*@([^@]+)@.*","\1",tval;
+			tolower		tval;
+			nvar	opt_$(tval)=false;
+			num2str		sval=opt_$(tval),"%d";
+			psub	"@[^@]+@",$(sval),lval;
+
+			// continue
+			pindex	cmp=$(lval),"@([^@]+)@";
 		}
 
 		// equation list

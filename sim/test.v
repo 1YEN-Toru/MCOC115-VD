@@ -25,13 +25,6 @@
 `define		TOP_CORE		top.cpu.core
 `endif	//	MCOC_POLY
 
-`ifdef		MCOC_CORE_SM
-`define		MCOC_CORE_SMND
-`endif	//	MCOC_CORE_SM
-`ifdef		MCOC_CORE_ND
-`define		MCOC_CORE_SMND
-`endif	//	MCOC_CORE_ND
-
 
 module	test;
 

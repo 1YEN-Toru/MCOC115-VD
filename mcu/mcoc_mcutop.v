@@ -54,13 +54,16 @@ input	adcx_ain1p,
 input	adcx_ain1n);
 
 
-`define		MCOC_VERS		16'h0256
+`define		MCOC_VERS		16'h0258
 
 
 //
 //	Moscovium / Nihonium / Tennessine / Samarium / Neodymium On Chip
 //		(c) 2021,2023	1YEN Toru
 //
+//
+//	2026/12/26	ver.2.58
+//		fix: mcoc_iram: MCOC_IRAM_LE2K: address width
 //
 //	2026/11/28	ver.2.56
 //		corresponding to Neodymium

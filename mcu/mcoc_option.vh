@@ -128,6 +128,12 @@
 
 `endif
 
+`ifdef		MCOC_CORE_SM
+`define		MCOC_CORE_SMND
+`elsif		MCOC_CORE_ND
+`define		MCOC_CORE_SMND
+`endif
+
 `ifdef		MCOC_POLY
 `undef		CPU_CORE
 `define		CPU_CORE		polycorec

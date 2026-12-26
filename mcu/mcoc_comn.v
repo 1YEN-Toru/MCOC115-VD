@@ -1,7 +1,7 @@
 `ifdef		MCOC_CORE_ND
 
 module	neodymiumc (
-// Samarium
+// Neodymium
 input	clk,
 input	rst_n,
 input	frdy,
@@ -57,6 +57,7 @@ neodymium	core (
 	.bcmd(bcmd[3:0]),	// Output
 	.badr({ badrx[15:0],badr[15:0] }),	// Output
 	.bdatw({ bdatwx[15:0],bdatw[15:0] }),	// Output
+	// Co-processor I/F
 	.crdy(crdy),	// Input
 	.cbus_i(cbus_i[31:0]),	// Input
 	.ccmd({ ccmdx_open[7:0],ccmd[7:0] }),	// Output
@@ -193,6 +194,7 @@ samarium	core (
 	.abus_o(abus_o[15:0]),	// Output
 	.bbus_o(bbus_o[15:0])	// Output
 );
+
 
 `ifdef		MCVM_COPR_MUL
 assign	copr_en[0]=1'b1;
@@ -1177,6 +1179,9 @@ output	[31:0]	bdatr);
 //		(c) 2026	1YEN Toru
 //
 //
+//	2026/12/26	ver.1.02
+//		fix: address width to $clog2 (`MCOC_IRAM_LE2K) - 1
+//
 //	2026/10/17	ver.1.00
 //
 
@@ -1193,9 +1198,9 @@ wire	[15:0]	fadr_top=16'hc000;
 wire	[15:0]	fadr_top=16'h8000;
 `else
 wire	[15:0]	fadr_top=16'h4000;
-
-
 `endif
+
+
 // fetch bus control
 wire	fcmdr=fcmd[0];
 wire	fcmdl=fcmd[1];
@@ -1248,6 +1253,7 @@ always	@(posedge clk)
 	end
 
 // memory
+`define		IRAM_ADSZ		$clog2 (`MCOC_IRAM_LE2K) - 1
 (* ram_style = "distributed" *)
 reg		[31:0]	mem[0:`MCOC_IRAM_LE2K/4 - 1];
 always	@(posedge clk)
@@ -1255,24 +1261,24 @@ always	@(posedge clk)
 		if (bwrit)
 			begin
 				if (bcmdb && badr[1:0]==2'b00)
-					mem[badr[10:2]][31:24]<=bdatw[15:8];
+					mem[badr[`IRAM_ADSZ:2]][31:24]<=bdatw[15:8];
 				else if (bcmdb && badr[1:0]==2'b01)
-					mem[badr[10:2]][23:16]<=bdatw[7:0];
+					mem[badr[`IRAM_ADSZ:2]][23:16]<=bdatw[7:0];
 				else if (bcmdb && badr[1:0]==2'b10)
-					mem[badr[10:2]][15:8]<=bdatw[15:8];
+					mem[badr[`IRAM_ADSZ:2]][15:8]<=bdatw[15:8];
 				else if (bcmdb && badr[1:0]==2'b11)
-					mem[badr[10:2]][7:0]<=bdatw[7:0];
+					mem[badr[`IRAM_ADSZ:2]][7:0]<=bdatw[7:0];
 				else if (bcmdl)
-					mem[badr[10:2]][31:0]<=bdatw[31:0];
+					mem[badr[`IRAM_ADSZ:2]][31:0]<=bdatw[31:0];
 				else if (badr[1]==1'b0)
-					mem[badr[10:2]][31:16]<=bdatw[15:0];
+					mem[badr[`IRAM_ADSZ:2]][31:16]<=bdatw[15:0];
 				else if (badr[1]==1'b1)
-					mem[badr[10:2]][15:0]<=bdatw[15:0];
+					mem[badr[`IRAM_ADSZ:2]][15:0]<=bdatw[15:0];
 			end
 	end
 
 // output fetch bus
-wire	[31:0]	fdat_lg=mem[fadr_dp[10:2]][31:0];
+wire	[31:0]	fdat_lg=mem[fadr_dp[`IRAM_ADSZ:2]][31:0];
 wire	[15:0]	fdat_wd=(!fadr_dp[1])? fdat_lg[31:16]: fdat_lg[15:0];
 wire	[7:0]	fdat_by=(!fadr_dp[0])? fdat_wd[15:8]: fdat_wd[7:0];
 assign	fdat[31:0]=
@@ -1281,7 +1287,7 @@ assign	fdat[31:0]=
 		(fcmdl_dp)? fdat_lg[31:0]: { 16'h0,fdat_wd[15:0] };
 
 // output memory bus
-wire	[31:0]	bdatr_lg=mem[badr_dp[10:2]][31:0];
+wire	[31:0]	bdatr_lg=mem[badr_dp[`IRAM_ADSZ:2]][31:0];
 wire	[15:0]	bdatr_wd=(!badr_dp[1])? bdatr_lg[31:16]: bdatr_lg[15:0];
 wire	[7:0]	bdatr_by=(!badr_dp[0])? bdatr_wd[15:8]: bdatr_wd[7:0];
 assign	bdatr[31:0]=
